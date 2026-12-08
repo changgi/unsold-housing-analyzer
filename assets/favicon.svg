@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="미분양 주택현황 분석 스튜디오">
+  <rect width="64" height="64" rx="12" fill="#16233B"/>
+  <path d="M12 34l20-14 20 14v18H12z" fill="none" stroke="#F6F8FC" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M26 52V40h12v12" fill="none" stroke="#E8590C" stroke-width="3" stroke-linejoin="round"/>
+</svg>

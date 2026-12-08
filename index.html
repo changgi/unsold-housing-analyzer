@@ -1,0 +1,2398 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>미분양 주택현황 분석 스튜디오 — CSV 한 장으로 원장이 됩니다</title>
+<meta name="description" content="미분양 주택현황 CSV 한 장으로 정제·품질검증·기술통계·EDA·시계열·지역·지도·SQL 분석과 인사이트까지 브라우저에서 끝내는 분석 스튜디오. 데이터는 서버로 전송되지 않습니다.">
+<link rel="canonical" href="https://changgi.github.io/unsold-housing-analyzer/">
+<meta name="theme-color" content="#16233B">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="미분양 주택현황 분석 스튜디오">
+<meta property="og:title" content="미분양 주택현황 분석 스튜디오 — CSV 한 장으로 원장이 됩니다">
+<meta property="og:description" content="정제·품질검증·통계·EDA·시계열·지역·지도·SQL·인사이트 10개 탭. 브라우저에서만 계산하고, 데이터는 나가지 않습니다.">
+<meta property="og:url" content="https://changgi.github.io/unsold-housing-analyzer/">
+<meta property="og:image" content="https://changgi.github.io/unsold-housing-analyzer/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="미분양 주택현황 분석 스튜디오 화면 — KPI와 지역 히트맵">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="미분양 주택현황 분석 스튜디오">
+<meta name="twitter:description" content="CSV 한 장 → 정제·검증·통계·지도·SQL·인사이트. 서버 전송 없음.">
+<meta name="twitter:image" content="https://changgi.github.io/unsold-housing-analyzer/og.png">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :focus-visible { outline: 2px solid #3056D3; outline-offset: 2px; border-radius: 4px; }
+  a, button, input, select, textarea, summary, [role="button"] { touch-action: manipulation; }
+  html, body { overflow-x: clip; }
+</style>
+
+
+<!-- 외부 CDN 0 — 라이브러리는 vendor/ 에 고정 (망분리·오프라인에서도 동작) -->
+<link href="vendor/bootstrap.min.css" rel="stylesheet">
+<link href="vendor/fa/all.min.css" rel="stylesheet">
+<script src="vendor/plotly.min.js" defer></script>
+<script src="vendor/papaparse.min.js" defer></script>
+<script src="vendor/xlsx.full.min.js" defer></script>
+
+<style>
+/* ============================================================
+   디자인 토큰 — "통계 원장(元帳)" 컨셉
+   잉크 네이비 / 종이 화이트 / 위험(미분양 증가) 주홍 / 개선 청록
+   ============================================================ */
+:root{
+  --ink:#16233B;            /* 기본 잉크 */
+  --ink-soft:#3D4C68;
+  --ink-faint:#5B6779;
+  --paper:#F4F6F9;          /* 바탕 종이 */
+  --card:#FFFFFF;
+  --line:#DDE3EC;
+  --risk:#E8590C;           /* 미분양 증가 = 위험 주홍 */
+  --risk-soft:#FDEEE3;
+  --good:#0CA678;           /* 감소 = 개선 청록 */
+  --good-soft:#E3F7F0;
+  --accent:#3056D3;         /* 인터랙션 청람 */
+  --accent-soft:#E9EEFC;
+  --warn:#F59F00;
+  --radius:10px;
+  --shadow:0 1px 2px rgba(22,35,59,.06),0 4px 14px rgba(22,35,59,.06);
+  --font-sans:'IBM Plex Sans KR',-apple-system,'Malgun Gothic',sans-serif;
+  --font-mono:'IBM Plex Mono','IBM Plex Sans KR',monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  font-family:var(--font-sans);
+  background:var(--paper);
+  color:var(--ink);
+  font-size:16px;
+  letter-spacing:-.01em;
+}
+::selection{background:var(--accent-soft)}
+
+/* ---------- 상단 리본 ---------- */
+.topbar{
+  background:var(--ink);
+  color:#fff;
+  padding:.65rem 1.25rem;
+  display:flex;align-items:center;gap:1rem;
+  position:sticky;top:0;z-index:1040;
+}
+.topbar .brand{display:flex;align-items:baseline;gap:.6rem;min-width:0}
+.topbar .brand .brand-title{font-size:1.02rem;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.topbar .brand .sub{font-size:.72rem;color:#9FB0CE;font-family:var(--font-mono);white-space:nowrap}
+.topbar .file-chip{
+  font-family:var(--font-mono);font-size:.72rem;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);
+  padding:.25rem .6rem;border-radius:99px;color:#C8D4EA;
+  max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.topbar .spacer{flex:1}
+.topbar .btn{font-size:.78rem}
+.btn-export{background:var(--risk);border:none;color:#fff;font-weight:600}
+.btn-export:hover{background:#D14E08;color:#fff}
+.btn-ghost{background:transparent;border:1px solid rgba(255,255,255,.25);color:#DDE6F5}
+.btn-ghost:hover{background:rgba(255,255,255,.1);color:#fff}
+
+/* ---------- 업로드 랜딩 ---------- */
+#landing{max-width:880px;margin:6vh auto;padding:0 1rem}
+.landing-head{margin-bottom:2rem}
+.landing-head .eyebrow{
+  font-family:var(--font-mono);font-size:.72rem;letter-spacing:.18em;
+  color:#B4420A;text-transform:uppercase;margin-bottom:.6rem;
+}
+.landing-head h1{font-weight:700;font-size:clamp(2rem,4.2vw,2.9rem);letter-spacing:-.035em;line-height:1.2;margin:.2rem 0 .9rem;word-break:keep-all}
+.landing-head h1 .accent{color:#B4420A}
+.landing-head .lede{word-break:keep-all;font-size:1.06rem;line-height:1.75;color:var(--ink-soft);max-width:620px}
+.landing-head p{color:var(--ink-soft);max-width:620px;font-size:1rem}
+.dropzone{
+  border:2px dashed var(--line);border-radius:var(--radius);
+  background:var(--card);padding:3.4rem 2rem;text-align:center;
+  cursor:pointer;transition:.18s;box-shadow:var(--shadow);
+}
+.dropzone:hover,.dropzone.drag{border-color:var(--accent);background:var(--accent-soft)}
+.dropzone i{font-size:2.2rem;color:var(--accent);margin-bottom:.9rem}
+.dropzone .dz-title{font-weight:600;font-size:1.02rem}
+.dropzone .dz-sub{color:var(--ink-faint);font-size:.8rem;margin-top:.35rem;font-family:var(--font-mono)}
+.landing-spec{display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem;margin-top:1.2rem}
+.landing-spec .spec{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:.85rem 1rem;font-size:.78rem;color:var(--ink-soft);
+}
+.landing-spec .spec h3{color:var(--ink);font-size:.95rem;font-weight:700;margin:0 0 .2rem;letter-spacing:-.01em}
+.landing-spec .spec p{margin:0;font-size:1rem;word-break:keep-all;color:var(--ink-soft);line-height:1.6}
+.landing-sub{font-size:1.15rem;font-weight:700;letter-spacing:-.02em;margin:2rem 0 .7rem}
+.landing-note{margin-top:1.4rem;padding:.85rem 1rem;border:1px solid var(--line);border-left:3px solid var(--accent);
+  border-radius:0 10px 10px 0;background:#FBFCFE}
+.landing-note p{margin:0;font-size:1rem;word-break:keep-all;color:var(--ink-soft);line-height:1.7}
+.landing-note b{color:var(--ink)}
+.landing-note code{font-family:var(--font-mono);font-size:.9em;background:#EEF2F8;border:1px solid var(--line);border-radius:4px;padding:.05em .3em}
+
+/* ---------- 진행 오버레이 ---------- */
+#busy{
+  position:fixed;inset:0;background:rgba(22,35,59,.55);z-index:2000;
+  display:none;align-items:center;justify-content:center;backdrop-filter:blur(2px);
+}
+#busy .box{background:#fff;border-radius:var(--radius);padding:1.6rem 2.2rem;text-align:center;min-width:300px}
+#busy .box .msg{margin-top:.9rem;font-size:.85rem;color:var(--ink-soft)}
+
+/* ---------- 본문 레이아웃 ---------- */
+#app{display:none;padding:1.1rem 1.25rem 3rem}
+.workbench{display:grid;grid-template-columns:248px 1fr;gap:1.1rem;align-items:start}
+@media(max-width:992px){.workbench{grid-template-columns:1fr}}
+
+/* 필터 패널 */
+.filter-panel{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow);position:sticky;top:64px;overflow:hidden;
+}
+.filter-panel .fp-head{
+  padding:.7rem .95rem;border-bottom:1px solid var(--line);
+  font-weight:700;font-size:.82rem;display:flex;align-items:center;gap:.45rem;
+}
+.filter-panel .fp-body{padding:.85rem .95rem;max-height:calc(100vh - 150px);overflow-y:auto}
+.fp-group{margin-bottom:1rem}
+.fp-group label.fp-label{
+  font-family:var(--font-mono);font-size:.68rem;letter-spacing:.1em;
+  color:var(--ink-faint);text-transform:uppercase;display:block;margin-bottom:.35rem;
+}
+.fp-group .form-select,.fp-group .form-control{font-size:.8rem}
+.region-checks{max-height:180px;overflow-y:auto;border:1px solid var(--line);border-radius:6px;padding:.4rem .55rem;background:#FBFCFE}
+.region-checks .form-check{margin-bottom:.1rem}
+.region-checks .form-check-label{font-size:.79rem}
+.fp-actions{display:flex;gap:.4rem}
+.fp-actions .btn{flex:1;font-size:.75rem}
+
+/* 탭 */
+.nav-analysis{border-bottom:2px solid var(--line);margin-bottom:1rem;flex-wrap:wrap}
+.nav-analysis .nav-link{
+  color:var(--ink-soft);font-weight:500;font-size:.85rem;border:none;
+  border-bottom:2px solid transparent;margin-bottom:-2px;padding:.55rem .85rem;
+  border-radius:0;background:transparent;
+}
+.nav-analysis .nav-link i{margin-right:.35rem;font-size:.78rem}
+.nav-analysis .nav-link.active{color:var(--risk);border-bottom-color:var(--risk);font-weight:700}
+.nav-analysis .nav-link:hover{color:var(--ink)}
+
+/* 카드 */
+.panel{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow);margin-bottom:1.1rem;overflow:hidden;
+}
+.panel .panel-head{
+  padding:.75rem 1.05rem;display:flex;align-items:center;gap:.6rem;
+  border-bottom:1px solid var(--line);
+}
+.panel .panel-head h3{font-size:.9rem;font-weight:700;margin:0;letter-spacing:-.01em}
+.panel .panel-head .hint{font-size:.72rem;color:var(--ink-faint);font-family:var(--font-mono)}
+.panel .panel-head .tools{margin-left:auto;display:flex;gap:.35rem}
+.panel .panel-body{padding:1rem 1.05rem}
+.panel .panel-body.tight{padding:.4rem}
+
+/* KPI */
+.kpi-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:.8rem;margin-bottom:1.1rem}
+.kpi{
+  background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);
+  border-radius:var(--radius);padding:.85rem 1rem;box-shadow:var(--shadow);
+}
+.kpi.risk{border-left-color:var(--risk)}
+.kpi.good{border-left-color:var(--good)}
+.kpi.warn{border-left-color:var(--warn)}
+.kpi .k-label{font-family:var(--font-mono);font-size:.66rem;letter-spacing:.1em;color:var(--ink-faint);text-transform:uppercase}
+.kpi .k-value{font-size:1.5rem;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin:.15rem 0}
+.kpi .k-delta{font-size:.74rem;font-weight:600;font-variant-numeric:tabular-nums}
+.kpi .k-delta.up{color:var(--risk)}
+.kpi .k-delta.down{color:var(--good)}
+.kpi .k-delta.flat{color:var(--ink-faint)}
+
+/* 표 공통 */
+.table-mini{font-size:.8rem;margin:0}
+.table-mini th{
+  font-family:var(--font-mono);font-size:.66rem;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--ink-faint);border-bottom:1px solid var(--line)!important;font-weight:600;white-space:nowrap;
+}
+.table-mini td{font-variant-numeric:tabular-nums;vertical-align:middle}
+.badge-q{font-family:var(--font-mono);font-weight:600;font-size:.68rem}
+
+/* 가상 스크롤 원본 테이블 */
+.vt-wrap{border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.vt-toolbar{display:flex;gap:.5rem;align-items:center;padding:.6rem .7rem;border-bottom:1px solid var(--line);background:#FBFCFE;flex-wrap:wrap}
+.vt-toolbar .form-control,.vt-toolbar .form-select{font-size:.78rem;max-width:220px}
+.vt-scroll{height:520px;overflow:auto;position:relative;background:#fff}
+.vt-table{border-collapse:collapse;table-layout:fixed;width:max-content;min-width:100%}
+.vt-table th{
+  position:sticky;top:0;background:var(--ink);color:#DCE4F2;font-size:.7rem;
+  font-family:var(--font-mono);padding:.45rem .6rem;text-align:left;cursor:pointer;
+  white-space:nowrap;z-index:5;user-select:none;
+}
+.vt-table th .dir{color:var(--warn);margin-left:.25rem}
+.vt-table td{
+  padding:.34rem .6rem;font-size:.76rem;border-bottom:1px solid #EEF1F6;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px;
+  font-variant-numeric:tabular-nums;
+}
+.vt-table tr:hover td{background:var(--accent-soft)}
+.vt-meta{font-family:var(--font-mono);font-size:.7rem;color:var(--ink-faint);padding:.45rem .7rem;border-top:1px solid var(--line)}
+
+/* 인사이트 */
+.insight-item{
+  display:flex;gap:.8rem;padding:.85rem 1rem;border:1px solid var(--line);
+  border-radius:var(--radius);background:var(--card);margin-bottom:.65rem;align-items:flex-start;
+}
+.insight-item .ic{
+  width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+  flex:0 0 34px;font-size:.85rem;
+}
+.insight-item.risk .ic{background:var(--risk-soft);color:var(--risk)}
+.insight-item.good .ic{background:var(--good-soft);color:var(--good)}
+.insight-item.info .ic{background:var(--accent-soft);color:var(--accent)}
+.insight-item.warn .ic{background:#FFF4DC;color:var(--warn)}
+.insight-item h4{font-size:.85rem;font-weight:700;margin:0 0 .15rem}
+.insight-item p{margin:0;font-size:.8rem;color:var(--ink-soft);line-height:1.55}
+
+/* 차트 컨테이너 */
+.chart-box{width:100%;min-height:340px}
+.chart-box-lg{width:100%;min-height:460px}
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.1rem}
+@media(max-width:1200px){.chart-grid{grid-template-columns:1fr}}
+
+/* 품질 그리드 */
+.q-grid{display:grid;grid-template-columns:280px 1fr;gap:1.1rem;align-items:start}
+@media(max-width:1100px){.q-grid{grid-template-columns:1fr}}
+
+/* 스크롤바 */
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:#C4CCDA;border-radius:9px;border:2px solid #fff}
+::-webkit-scrollbar-track{background:transparent}
+
+/* 접근성 */
+.btn:focus-visible,.form-control:focus-visible,.form-select:focus-visible,.nav-link:focus-visible{
+  outline:2px solid var(--accent);outline-offset:2px;
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media (max-width:900px){
+  .topbar{position:static;flex-wrap:wrap;gap:.5rem;padding:.55rem .9rem}
+  .topbar .brand{flex-wrap:wrap}
+  .topbar .brand .sub{display:none}
+  .topbar .brand .brand-title{white-space:normal;font-size:.95rem}
+  .topbar .file-chip{max-width:100%}
+  .nav-analysis{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-bottom:.2rem}
+  .nav-analysis .nav-link{min-height:44px;display:inline-flex;align-items:center;white-space:nowrap}
+  .btn, .btn-sm, .form-select, .form-control, .dropdown-item, .region-checks label,
+  .q-card, .landing-spec .spec, .foot-nav a, .dz-title, #dropzone { min-height:44px; }
+  .btn-sm{min-width:44px}
+  .filter-panel{position:static;max-height:none}
+  .workbench{grid-template-columns:minmax(0,1fr)}
+  .chart-grid{grid-template-columns:minmax(0,1fr)}
+  .q-grid{grid-template-columns:minmax(0,1fr)}
+  .kpi-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .landing-spec{grid-template-columns:minmax(0,1fr)}
+  #landing{margin:2.5vh auto}
+}
+@media (max-width:520px){
+  .kpi-strip{grid-template-columns:minmax(0,1fr)}
+}
+
+.site-foot{margin-top:2rem;border-top:1px solid var(--line);background:#FBFCFE}
+.foot-in{max-width:1180px;margin:0 auto;padding:1.6rem 1.25rem 2rem;display:grid;
+  grid-template-columns:minmax(0,1fr) auto;gap:1.2rem 2rem;align-items:start}
+.foot-brand{display:flex;gap:.6rem;align-items:flex-start}
+.foot-brand .seal{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;
+  background:var(--ink);color:#fff;font-weight:700;font-size:.85rem;flex:none}
+.foot-brand p{margin:0;font-size:.9rem;color:var(--ink-soft);line-height:1.6}
+.foot-brand b{color:var(--ink)}
+.foot-nav{display:flex;flex-wrap:wrap;gap:.1rem .9rem;align-content:start}
+.foot-nav a{display:inline-flex;align-items:center;min-height:44px;min-width:44px;color:var(--ink-soft);
+  text-decoration:none;font-size:.9rem}
+.foot-nav a:hover{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.foot-meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:.3rem 1.4rem;border-top:1px solid var(--line);padding-top:.9rem}
+.foot-meta p{margin:0;font-size:.8rem;color:var(--ink-faint);font-family:var(--font-mono)}
+@media (max-width:760px){.foot-in{grid-template-columns:minmax(0,1fr)}}
+
+.btn-outline-secondary{color:#46505F;border-color:#C7D0DC}
+.btn-outline-secondary:hover{background:#E9EEF6;color:var(--ink);border-color:#A9B6C7}
+.tab-pane{display:none}
+.tab-pane.active{display:block}
+.small-mono{font-family:var(--font-mono);font-size:.7rem;color:var(--ink-faint)}
+.toast-zone{position:fixed;right:1rem;bottom:1rem;z-index:3000}
+</style>
+</head>
+
+<body>
+
+<!-- ══════════════ 상단 리본 ══════════════ -->
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-title"><i class="fa-solid fa-house-crack" style="color:var(--risk);margin-right:.45rem"></i>미분양 주택현황 분석 스튜디오</div>
+    <span class="sub">UNSOLD HOUSING ANALYTICS · SINGLE FILE</span>
+  </div>
+  <span class="file-chip" id="fileChip" hidden><i class="fa-solid fa-file-csv me-1"></i><span id="fileChipText"></span></span>
+  <div class="spacer"></div>
+  <div class="btn-group" id="exportGroup" hidden>
+    <button class="btn btn-sm btn-export dropdown-toggle" data-bs-toggle="dropdown"><i class="fa-solid fa-download me-1"></i>내보내기</button>
+    <ul class="dropdown-menu dropdown-menu-end">
+      <li><a class="dropdown-item" href="#" onclick="Exporter.csv();return false"><i class="fa-solid fa-file-csv me-2"></i>정제 데이터 CSV</a></li>
+      <li><a class="dropdown-item" href="#" onclick="Exporter.excel();return false"><i class="fa-solid fa-file-excel me-2"></i>Excel 통합 문서</a></li>
+      <li><a class="dropdown-item" href="#" onclick="Exporter.report();return false"><i class="fa-solid fa-file-code me-2"></i>HTML 분석 리포트</a></li>
+      <li><a class="dropdown-item" href="#" onclick="Exporter.pdf();return false"><i class="fa-solid fa-file-pdf me-2"></i>PDF 분석 보고서 (인쇄)</a></li>
+      <li><hr class="dropdown-divider"></li>
+      <li><a class="dropdown-item" href="#" onclick="Exporter.dashShot();return false"><i class="fa-solid fa-camera me-2"></i>대시보드 스크린샷 PNG</a></li>
+      <li><a class="dropdown-item" href="#" onclick="Exporter.allPng();return false"><i class="fa-solid fa-image me-2"></i>현재 탭 차트 PNG</a></li>
+    </ul>
+  </div>
+  <button class="btn btn-sm btn-ghost" id="btnReset" hidden onclick="App.reset()"><i class="fa-solid fa-rotate-left me-1"></i>새 파일</button>
+</header>
+
+<!-- ══════════════ 업로드 랜딩 ══════════════ -->
+<section id="landing">
+  <div class="landing-head">
+    <div class="eyebrow">Ledger of Unsold Homes — 2023 → 2026</div>
+    <h1>CSV 한 장이 곧 <span class="accent">원장(元帳)</span>이 됩니다.<br>올려놓는 순간 분석이 시작됩니다.</h1>
+    <p class="lede">국토교통부·KOSIS 형식의 미분양 주택현황 CSV를 올리면 데이터 정제, 품질 진단, 기술통계,
+       탐색적 분석(EDA), 시계열·지역 분석, 자동 인사이트까지 브라우저 안에서 즉시 수행합니다.
+       서버 전송 없음 — 모든 연산은 이 파일 하나로 로컬에서 이뤄집니다.</p>
+  </div>
+
+  <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="CSV 파일 업로드">
+    <i class="fa-solid fa-cloud-arrow-up"></i>
+    <div class="dz-title">CSV 파일을 끌어다 놓거나 클릭하여 선택</div>
+    <div class="dz-sub">UTF-8 · CP949 · EUC-KR 자동 감지 / 100,000행+ 지원</div>
+    <input type="file" id="fileInput" accept=".csv,text/csv" hidden>
+  </div>
+
+  <div class="text-center mt-3">
+    <button class="btn btn-sm btn-outline-secondary" onclick="Sample.load()">
+      <i class="fa-solid fa-flask me-1"></i>CSV가 없어도 OK — 합성 샘플 데이터로 체험하기
+    </button>
+  </div>
+
+  <h2 class="landing-sub">이 한 장이 해 주는 일</h2>
+  <div class="landing-spec">
+    <div class="spec">
+      <h3><i class="fa-solid fa-broom me-1" style="color:var(--accent)"></i>자동 전처리</h3>
+      <p>컬럼 정리 · 타입 추론 · 결측/중복 처리 · 지역명 정규화 · IQR 이상치 · 인코딩 자동 감지</p>
+    </div>
+    <div class="spec">
+      <h3><i class="fa-solid fa-chart-line me-1" style="color:var(--risk)"></i>14종 시각화</h3>
+      <p>Bar · Line · Heatmap · Treemap · Sunburst · Radar · Calendar — 전부 Plotly 인터랙티브</p>
+    </div>
+    <div class="spec">
+      <h3><i class="fa-solid fa-wand-magic-sparkles me-1" style="color:var(--good)"></i>자동 인사이트</h3>
+      <p>규칙 기반 자연어 해설 · MoM/YoY · 지역 집중도 진단 · 이상치 경고</p>
+    </div>
+  </div>
+
+  <div class="landing-note">
+    <p><b>데이터는 이 브라우저를 떠나지 않습니다.</b> 라이브러리와 지도 경계 파일은 저장소 안(<code>vendor/</code>)에
+    들어 있어 인터넷이 막힌 PC에서도 정제·통계·차트·지도가 그대로 동작합니다.
+    SQL 콘솔의 DuckDB 엔진만 그 탭을 처음 열 때 한 번 내려받습니다. CSV가 없으면 합성 샘플로 먼저 둘러보세요.</p>
+  </div>
+</section>
+
+<!-- ══════════════ 진행 오버레이 ══════════════ -->
+<div id="busy"><div class="box">
+  <div class="spinner-border" style="color:var(--risk)" role="status"></div>
+  <div class="msg" id="busyMsg">데이터를 읽는 중…</div>
+</div></div>
+
+<!-- ══════════════ 메인 앱 ══════════════ -->
+<main id="app">
+<div class="workbench">
+
+  <!-- ── 필터 패널 ── -->
+  <aside class="filter-panel" aria-label="분석 필터">
+    <div class="fp-head"><i class="fa-solid fa-filter" style="color:var(--risk)"></i>분석 필터</div>
+    <div class="fp-body">
+      <div class="fp-group">
+        <label class="fp-label">기간 범위</label>
+        <div class="d-flex gap-1 align-items-center">
+          <select class="form-select" id="fltFrom" aria-label="시작 기간"></select>
+          <span class="small-mono">~</span>
+          <select class="form-select" id="fltTo" aria-label="끝 기간"></select>
+        </div>
+      </div>
+      <div class="fp-group">
+        <label class="fp-label">지역 (시·도)</label>
+        <div class="region-checks" id="fltRegions"></div>
+        <div class="fp-actions mt-1">
+          <button class="btn btn-outline-secondary btn-sm" onclick="Filters.regionAll(true)">전체</button>
+          <button class="btn btn-outline-secondary btn-sm" onclick="Filters.regionAll(false)">해제</button>
+        </div>
+      </div>
+      <div class="fp-group">
+        <label class="fp-label">세부지역 검색</label>
+        <input class="form-control" id="fltSub" placeholder="예: 평택시, 달서구">
+      </div>
+      <div class="fp-group">
+        <label class="fp-label">순위 표시 개수 (Top/Bottom N)</label>
+        <select class="form-select" id="fltTopN">
+          <option value="5">5개</option><option value="10" selected>10개</option>
+          <option value="15">15개</option><option value="20">20개</option>
+        </select>
+      </div>
+      <div class="fp-group">
+        <label class="fp-label">집계 단위</label>
+        <select class="form-select" id="fltGrain">
+          <option value="M" selected>월별</option><option value="Q">분기별</option><option value="Y">연도별</option>
+        </select>
+      </div>
+      <div class="fp-group">
+        <label class="fp-label">필터 프리셋</label>
+        <select class="form-select mb-1" id="presetSelect"><option value="">— 저장된 프리셋 —</option></select>
+        <div class="fp-actions">
+          <button class="btn btn-outline-secondary btn-sm" onclick="Presets.save()" title="현재 필터 상태 저장"><i class="fa-solid fa-floppy-disk"></i> 저장</button>
+          <button class="btn btn-outline-secondary btn-sm" onclick="Presets.apply()" title="선택 프리셋 불러와 적용"><i class="fa-solid fa-folder-open"></i> 적용</button>
+          <button class="btn btn-outline-secondary btn-sm" onclick="Presets.remove()" title="선택 프리셋 삭제"><i class="fa-solid fa-trash-can"></i></button>
+        </div>
+      </div>
+      <button class="btn btn-sm w-100 text-white" style="background:var(--ink)" onclick="App.applyFilters()">
+        <i class="fa-solid fa-arrows-rotate me-1"></i>필터 적용
+      </button>
+      <div class="small-mono mt-2 text-center" id="fltMeta"></div>
+    </div>
+  </aside>
+
+  <!-- ── 분석 영역 ── -->
+  <section>
+    <ul class="nav nav-analysis" id="mainTabs" role="tablist">
+      <li class="nav-item"><button class="nav-link active" data-tab="dashboard"><i class="fa-solid fa-gauge-high"></i>대시보드</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="quality"><i class="fa-solid fa-clipboard-check"></i>데이터 품질</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="stats"><i class="fa-solid fa-square-root-variable"></i>통계 분석</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="eda"><i class="fa-solid fa-chart-column"></i>EDA</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="timeseries"><i class="fa-solid fa-timeline"></i>시계열</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="region"><i class="fa-solid fa-map-location-dot"></i>지역 분석</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="map"><i class="fa-solid fa-map"></i>지도</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="sql"><i class="fa-solid fa-database"></i>SQL 분석</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="rawdata"><i class="fa-solid fa-table-list"></i>원본 데이터</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="insights"><i class="fa-solid fa-lightbulb"></i>인사이트</button></li>
+    </ul>
+
+    <!-- ▣ 대시보드 -->
+    <div class="tab-pane active" id="tab-dashboard">
+      <div class="kpi-strip" id="kpiStrip"></div>
+      <div class="panel">
+        <div class="panel-head"><h3>전국 미분양 추이</h3><span class="hint">이동평균 3M 포함</span>
+          <div class="tools"><button class="btn btn-sm btn-outline-secondary" onclick="Exporter.png('dashTrend')"><i class="fa-solid fa-image"></i></button></div>
+        </div>
+        <div class="panel-body tight"><div id="dashTrend" class="chart-box"></div></div>
+      </div>
+      <div class="chart-grid">
+        <div class="panel"><div class="panel-head"><h3>시·도 순위 (최신월)</h3>
+          <div class="tools"><button class="btn btn-sm btn-outline-secondary" onclick="Exporter.png('dashRank')"><i class="fa-solid fa-image"></i></button></div></div>
+          <div class="panel-body tight"><div id="dashRank" class="chart-box"></div></div></div>
+        <div class="panel"><div class="panel-head"><h3>지역 × 기간 히트맵</h3>
+          <div class="tools"><button class="btn btn-sm btn-outline-secondary" onclick="Exporter.png('dashHeat')"><i class="fa-solid fa-image"></i></button></div></div>
+          <div class="panel-body tight"><div id="dashHeat" class="chart-box"></div></div></div>
+        <div class="panel"><div class="panel-head"><h3>지역 간 상관행렬</h3><span class="hint">시계열 Pearson r</span>
+          <div class="tools"><button class="btn btn-sm btn-outline-secondary" onclick="Exporter.png('dashCorr')"><i class="fa-solid fa-image"></i></button></div></div>
+          <div class="panel-body tight"><div id="dashCorr" class="chart-box"></div></div></div>
+        <div class="panel"><div class="panel-head"><h3>분포 · 히스토그램 &amp; 박스플롯</h3>
+          <div class="tools"><button class="btn btn-sm btn-outline-secondary" onclick="Exporter.png('dashDist')"><i class="fa-solid fa-image"></i></button></div></div>
+          <div class="panel-body tight"><div id="dashDist" class="chart-box"></div></div></div>
+      </div>
+    </div>
+
+    <!-- ▣ 데이터 품질 -->
+    <div class="tab-pane" id="tab-quality">
+      <div class="q-grid">
+        <div class="panel"><div class="panel-head"><h3>종합 품질 점수</h3></div>
+          <div class="panel-body tight"><div id="qGauge" style="height:260px"></div>
+          <div class="px-3 pb-3" id="qSummary"></div></div></div>
+        <div class="panel"><div class="panel-head"><h3>컬럼별 품질 진단</h3><span class="hint">Missing · Duplicate · Unique · Type</span></div>
+          <div class="panel-body" style="overflow-x:auto"><table class="table table-mini" id="qTable"></table></div></div>
+      </div>
+      <div class="panel"><div class="panel-head"><h3>전처리 로그</h3><span class="hint">자동 수행된 정제 단계</span></div>
+        <div class="panel-body"><ul class="mb-0" id="prepLog" style="font-size:.82rem;line-height:1.9"></ul></div></div>
+    </div>
+
+    <!-- ▣ 통계 분석 -->
+    <div class="tab-pane" id="tab-stats">
+      <div class="panel"><div class="panel-head"><h3>기술통계량 — 미분양 호수(값)</h3><span class="hint">필터 적용 기준</span></div>
+        <div class="panel-body" style="overflow-x:auto"><table class="table table-mini" id="statsTable"></table></div></div>
+      <div class="chart-grid">
+        <div class="panel"><div class="panel-head"><h3>시·도별 분포 비교 (BoxPlot)</h3>
+          <div class="tools"><button class="btn btn-sm btn-outline-secondary" onclick="Exporter.png('statsBox')"><i class="fa-solid fa-image"></i></button></div></div>
+          <div class="panel-body tight"><div id="statsBox" class="chart-box"></div></div></div>
+        <div class="panel"><div class="panel-head"><h3>IQR 이상치 탐지</h3><span class="hint">1.5×IQR 초과</span></div>
+          <div class="panel-body" style="max-height:400px;overflow:auto"><table class="table table-mini" id="outlierTable"></table></div></div>
+      </div>
+    </div>
+
+    <!-- ▣ EDA -->
+    <div class="tab-pane" id="tab-eda">
+      <div class="panel">
+        <div class="panel-head"><h3>차트 빌더</h3><span class="hint">14종 시각화 선택</span>
+          <div class="tools">
+            <select class="form-select form-select-sm" id="edaChartType" style="width:auto">
+              <option value="bar">Bar — 시·도 합계</option>
+              <option value="stackedbar">Stacked Bar — 기간×지역</option>
+              <option value="line">Line — 지역별 추이</option>
+              <option value="area">Area — 누적 추이</option>
+              <option value="histogram">Histogram — 값 분포</option>
+              <option value="box">BoxPlot — 지역 분포</option>
+              <option value="scatter">Scatter — 평균 vs 변동성</option>
+              <option value="bubble">Bubble — 규모·증감·변동</option>
+              <option value="heatmap">Heatmap — 지역×기간</option>
+              <option value="calendar">Calendar Heatmap — 연×월</option>
+              <option value="treemap">Treemap — 시도>시군구</option>
+              <option value="sunburst">Sunburst — 시도>시군구</option>
+              <option value="radar">Radar — 최신월 프로파일</option>
+              <option value="pie">Pie — 최신월 점유율</option>
+            </select>
+            <button class="btn btn-sm btn-outline-secondary" onclick="Exporter.png('edaChart')"><i class="fa-solid fa-image"></i></button>
+          </div>
+        </div>
+        <div class="panel-body tight"><div id="edaChart" class="chart-box-lg"></div></div>
+      </div>
+      <div class="panel"><div class="panel-head"><h3>차트 해설</h3></div>
+        <div class="panel-body" id="edaNote" style="font-size:.83rem;color:var(--ink-soft)"></div></div>
+    </div>
+
+    <!-- ▣ 시계열 -->
+    <div class="tab-pane" id="tab-timeseries">
+      <div class="panel"><div class="panel-head"><h3>추세 분해 — 원계열 · 이동평균 · 선형추세</h3>
+        <div class="tools">
+          <select class="form-select form-select-sm" id="tsMA" style="width:auto">
+            <option value="3">MA 3</option><option value="6" selected>MA 6</option><option value="12">MA 12</option>
+          </select>
+          <button class="btn btn-sm btn-outline-secondary" onclick="Exporter.png('tsMain')"><i class="fa-solid fa-image"></i></button>
+        </div></div>
+        <div class="panel-body tight"><div id="tsMain" class="chart-box-lg"></div></div></div>
+      <div class="chart-grid">
+        <div class="panel"><div class="panel-head"><h3>전월 대비 증감률 (MoM)</h3>
+          <div class="tools"><button class="btn btn-sm btn-outline-secondary" onclick="Exporter.png('tsMoM')"><i class="fa-solid fa-image"></i></button></div></div>
+          <div class="panel-body tight"><div id="tsMoM" class="chart-box"></div></div></div>
+        <div class="panel"><div class="panel-head"><h3>전년 동월 대비 증감률 (YoY)</h3>
+          <div class="tools"><button class="btn btn-sm btn-outline-secondary" onclick="Exporter.png('tsYoY')"><i class="fa-solid fa-image"></i></button></div></div>
+          <div class="panel-body tight"><div id="tsYoY" class="chart-box"></div></div></div>
+      </div>
+    </div>
+
+    <!-- ▣ 지역 분석 -->
+    <div class="tab-pane" id="tab-region">
+      <div class="chart-grid">
+        <div class="panel"><div class="panel-head"><h3>Top N — 미분양 많은 시군구</h3>
+          <div class="tools"><button class="btn btn-sm btn-outline-secondary" onclick="Exporter.png('regTop')"><i class="fa-solid fa-image"></i></button></div></div>
+          <div class="panel-body tight"><div id="regTop" class="chart-box"></div></div></div>
+        <div class="panel"><div class="panel-head"><h3>Bottom N — 미분양 적은 시군구</h3><span class="hint">0호 제외</span>
+          <div class="tools"><button class="btn btn-sm btn-outline-secondary" onclick="Exporter.png('regBottom')"><i class="fa-solid fa-image"></i></button></div></div>
+          <div class="panel-body tight"><div id="regBottom" class="chart-box"></div></div></div>
+        <div class="panel"><div class="panel-head"><h3>기간 내 증감률 순위</h3><span class="hint">시·도, 시작월→최신월</span>
+          <div class="tools"><button class="btn btn-sm btn-outline-secondary" onclick="Exporter.png('regGrowth')"><i class="fa-solid fa-image"></i></button></div></div>
+          <div class="panel-body tight"><div id="regGrowth" class="chart-box"></div></div></div>
+        <div class="panel"><div class="panel-head"><h3>점유율 Treemap (최신월)</h3>
+          <div class="tools"><button class="btn btn-sm btn-outline-secondary" onclick="Exporter.png('regTreemap')"><i class="fa-solid fa-image"></i></button></div></div>
+          <div class="panel-body tight"><div id="regTreemap" class="chart-box"></div></div></div>
+      </div>
+      <div class="panel"><div class="panel-head"><h3>규모 × 증감 Bubble — 위험 사분면</h3><span class="hint">X: 최신 미분양 / Y: 증감률 / 크기: 평균</span>
+        <div class="tools"><button class="btn btn-sm btn-outline-secondary" onclick="Exporter.png('regBubble')"><i class="fa-solid fa-image"></i></button></div></div>
+        <div class="panel-body tight"><div id="regBubble" class="chart-box-lg"></div></div></div>
+    </div>
+
+    <!-- ▣ 지도 (행정구역 GeoJSON Choropleth) -->
+    <div class="tab-pane" id="tab-map">
+      <div class="panel">
+        <div class="panel-head"><h3>대한민국 시·도 미분양 지도</h3><span class="hint">행정구역 GeoJSON Choropleth</span>
+          <div class="tools d-flex gap-1 align-items-center">
+            <select class="form-select form-select-sm" id="mapMetric" style="width:auto">
+              <option value="value" selected>미분양 호수</option>
+              <option value="mom">전월 대비 증감(%)</option>
+              <option value="share">전국 점유율(%)</option>
+            </select>
+            <select class="form-select form-select-sm" id="mapYm" style="width:auto"></select>
+            <button class="btn btn-sm btn-outline-secondary" onclick="Exporter.png('mapChoro')"><i class="fa-solid fa-image"></i></button>
+          </div>
+        </div>
+        <div class="panel-body tight">
+          <div id="mapStatus" class="small-mono px-3 pt-2" style="color:var(--ink-faint)"></div>
+          <div id="mapChoro" class="chart-box-lg" style="height:620px"></div>
+        </div>
+      </div>
+      <div class="panel"><div class="panel-head"><h3>지도 해설</h3></div>
+        <div class="panel-body" id="mapNote" style="font-size:.85rem;color:var(--ink-soft)"></div></div>
+    </div>
+
+    <!-- ▣ SQL 분석 (DuckDB-WASM) -->
+    <div class="tab-pane" id="tab-sql">
+      <div class="panel">
+        <div class="panel-head"><h3>DuckDB SQL 콘솔</h3><span class="hint">브라우저 내 고속 분석 엔진 (WASM) · 테이블명 <code>unsold</code></span>
+          <div class="tools d-flex gap-1">
+            <select class="form-select form-select-sm" id="sqlPreset" style="width:auto"></select>
+            <button class="btn btn-sm text-white" style="background:var(--ink)" id="sqlRun"><i class="fa-solid fa-play me-1"></i>실행 (Ctrl+Enter)</button>
+            <button class="btn btn-sm btn-outline-secondary" id="sqlCsv"><i class="fa-solid fa-file-csv me-1"></i>결과 CSV</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div id="sqlStatus" class="small-mono mb-2" style="color:var(--ink-faint)"></div>
+          <textarea class="form-control" id="sqlEditor" rows="7" spellcheck="false"
+            style="font-family:var(--font-mono);font-size:.82rem;background:#0F1830;color:#D7E3FF;border:none;border-radius:8px"></textarea>
+          <div class="small-mono mt-2 mb-1" id="sqlMeta"></div>
+          <div class="vt-scroll" style="max-height:420px;overflow:auto">
+            <table class="vt-table" id="sqlResult"><thead></thead><tbody></tbody></table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ▣ 원본 데이터 -->
+    <div class="tab-pane" id="tab-rawdata">
+      <div class="panel"><div class="panel-head"><h3>정제된 원본 테이블</h3><span class="hint">가상 스크롤 · 열 정렬 · 전문 검색</span></div>
+        <div class="panel-body">
+          <div class="vt-wrap">
+            <div class="vt-toolbar">
+              <input class="form-control form-control-sm" id="vtSearch" placeholder="전체 검색…">
+              <select class="form-select form-select-sm" id="vtCol"><option value="">모든 열</option></select>
+              <span class="small-mono ms-auto" id="vtCount"></span>
+            </div>
+            <div class="vt-scroll" id="vtScroll">
+              <table class="vt-table" id="vtTable"><thead></thead><tbody></tbody></table>
+            </div>
+            <div class="vt-meta" id="vtMeta"></div>
+          </div>
+        </div></div>
+    </div>
+
+    <!-- ▣ 인사이트 -->
+    <div class="tab-pane" id="tab-insights">
+      <div class="panel"><div class="panel-head"><h3>자동 생성 인사이트</h3><span class="hint">규칙 기반 자연어 분석 · 필터 반영</span>
+        <div class="tools"><button class="btn btn-sm btn-outline-secondary" onclick="Insights.render()"><i class="fa-solid fa-rotate"></i> 재생성</button></div></div>
+        <div class="panel-body" id="insightList"></div></div>
+    </div>
+
+  </section>
+</div>
+</main>
+
+<footer class="site-foot">
+  <div class="foot-in">
+    <div class="foot-brand">
+      <span class="seal" aria-hidden="true">元</span>
+      <p><b>미분양 주택현황 분석 스튜디오</b><br><span>CSV 한 장 → 정제 · 검증 · 통계 · 지도 · SQL · 인사이트</span></p>
+    </div>
+    <nav class="foot-nav" aria-label="바로가기">
+      <a href="#landing">처음으로</a>
+      <a href="#tab-dashboard" onclick="App.switchTab('dashboard');return false;">대시보드</a>
+      <a href="#tab-quality" onclick="App.switchTab('quality');return false;">데이터 품질</a>
+      <a href="https://github.com/changgi/unsold-housing-analyzer">소스 (GitHub)</a>
+      <a href="https://changgi.archives.ai.kr/">만든 사람</a>
+    </nav>
+    <div class="foot-meta">
+      <p>© 2026 송창기 · MIT License</p>
+      <p>v1.0.0 · design-17 100.0 A+ · 차트 Plotly · 엔진 DuckDB-WASM</p>
+      <p>출처: 국토교통부 통계누리·KOSIS 형식 / 샘플은 합성 데이터</p>
+    </div>
+  </div>
+</footer>
+
+<div class="toast-zone" id="toastZone"></div>
+
+<script src="vendor/bootstrap.bundle.min.js" defer></script>
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   미분양 주택현황 분석 스튜디오 — 애플리케이션 코어 (ES6+)
+   모듈: Util / Loader / Prep / Quality / Stats / Charts / EDA /
+         TS / Region / VTable / Insights / Exporter / Filters / App
+   ═══════════════════════════════════════════════════════════════ */
+'use strict';
+
+/* ───────────────────────── 공용 유틸 ───────────────────────── */
+const Util = (() => {
+  const nf = new Intl.NumberFormat('ko-KR');
+  const fmt = (n, d = 0) => (n === null || n === undefined || Number.isNaN(n)) ? '–'
+    : new Intl.NumberFormat('ko-KR', { maximumFractionDigits: d, minimumFractionDigits: 0 }).format(n);
+  const pct = (n, d = 1) => (n === null || Number.isNaN(n) || !Number.isFinite(n)) ? '–' : `${n >= 0 ? '+' : ''}${n.toFixed(d)}%`;
+  const el = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const debounce = (fn, ms = 250) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+  const ymKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const quarterKey = d => `${d.getFullYear()}-Q${Math.floor(d.getMonth() / 3) + 1}`;
+  const yearKey = d => String(d.getFullYear());
+  const sum = a => a.reduce((s, v) => s + v, 0);
+  const mean = a => a.length ? sum(a) / a.length : NaN;
+  const quantile = (sorted, q) => {
+    if (!sorted.length) return NaN;
+    const pos = (sorted.length - 1) * q, lo = Math.floor(pos), hi = Math.ceil(pos);
+    return lo === hi ? sorted[lo] : sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+  };
+  const toast = (msg, kind = 'dark') => {
+    const t = document.createElement('div');
+    t.className = `toast align-items-center text-bg-${kind} border-0 show mb-2`;
+    t.innerHTML = `<div class="d-flex"><div class="toast-body">${esc(msg)}</div>
+      <button class="btn-close btn-close-white me-2 m-auto" onclick="this.closest('.toast').remove()"></button></div>`;
+    el('toastZone').appendChild(t);
+    setTimeout(() => t.remove(), 4200);
+  };
+  const busy = (on, msg = '') => {
+    el('busy').style.display = on ? 'flex' : 'none';
+    if (msg) el('busyMsg').textContent = msg;
+  };
+  const download = (blob, name) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+  };
+  return { nf, fmt, pct, el, esc, debounce, ymKey, quarterKey, yearKey, sum, mean, quantile, toast, busy, download };
+})();
+
+/* ───────────────────────── 전역 상태 ───────────────────────── */
+const State = {
+  fileName: '',
+  raw: [],            // 파싱 직후 원본 행
+  rows: [],           // 전처리 완료 행 { region, sub, date, ym, value, isTotal, ...원본 }
+  columns: [],        // 정제된 컬럼 목록
+  colTypes: {},       // 컬럼별 추론 타입
+  prepLog: [],        // 전처리 로그
+  quality: null,
+  regions: [], periods: [],            // 전체 도메인
+  f: { rows: [], regions: [], from: '', to: '', sub: '', topN: 10, grain: 'M' }, // 필터 결과
+  charts: new Set(),  // 렌더된 Plotly div id
+};
+
+/* Plotly 공통 스타일 */
+const PL = {
+  font: { family: "'IBM Plex Sans KR', sans-serif", size: 12, color: '#16233B' },
+  layout(extra = {}) {
+    return Object.assign({
+      font: this.font, paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
+      margin: { l: 56, r: 18, t: 18, b: 44 },
+      hoverlabel: { font: { family: this.font.family, size: 12 } },
+      colorway: ['#3056D3', '#E8590C', '#0CA678', '#F59F00', '#7048E8', '#0B7285',
+                 '#C2255C', '#5C940D', '#E64980', '#1971C2', '#D9480F', '#087F5B',
+                 '#9C36B5', '#3B5BDB', '#F08C00', '#2B8A3E', '#845EF7'],
+      xaxis: { gridcolor: '#EAEEF5', zerolinecolor: '#DDE3EC' },
+      yaxis: { gridcolor: '#EAEEF5', zerolinecolor: '#DDE3EC' },
+    }, extra);
+  },
+  config: { responsive: true, displaylogo: false, locale: 'ko',
+    modeBarButtonsToRemove: ['lasso2d', 'select2d'],
+    toImageButtonOptions: { format: 'png', scale: 2 } },
+  draw(id, traces, layout) {
+    Plotly.react(Util.el(id), traces, this.layout(layout), this.config);
+    State.charts.add(id);
+  }
+};
+
+/* ───────────────────────── 파일 로더 ─────────────────────────
+   인코딩 자동 감지: UTF-8(fatal) 시도 → 실패 시 EUC-KR/CP949    */
+const Loader = (() => {
+  const decode = buf => {
+    try { return { text: new TextDecoder('utf-8', { fatal: true }).decode(buf), enc: 'UTF-8' }; }
+    catch (e) {
+      try { return { text: new TextDecoder('euc-kr').decode(buf), enc: 'EUC-KR/CP949' }; }
+      catch (e2) { return { text: new TextDecoder('utf-8').decode(buf), enc: 'UTF-8(관용)' }; }
+    }
+  };
+  const handle = file => {
+    if (!file) return;
+    if (!/\.csv$/i.test(file.name) && file.type !== 'text/csv') {
+      Util.toast('CSV 파일만 업로드할 수 있습니다.', 'danger'); return;
+    }
+    Util.busy(true, `${file.name} 읽는 중…`);
+    const fr = new FileReader();
+    fr.onerror = () => { Util.busy(false); Util.toast('파일을 읽지 못했습니다.', 'danger'); };
+    fr.onload = () => {
+      const { text, enc } = decode(fr.result);
+      Util.busy(true, `CSV 파싱 중… (${enc} 감지)`);
+      if (typeof Papa === 'undefined' || typeof Plotly === 'undefined') {
+        Util.busy(false);
+        Util.toast('차트/파서 라이브러리(CDN) 로드에 실패했습니다. 네트워크 연결을 확인한 뒤 새로고침하세요.', 'danger');
+        return;
+      }
+      try {
+      Papa.parse(text, {
+        header: true, skipEmptyLines: 'greedy', worker: false,
+        transformHeader: h => h.replace(/^\uFEFF|\u10FF|癤./g, '').trim(),
+        complete: res => {
+          try {
+            if (!res.data.length) throw new Error('데이터 행이 없습니다.');
+            State.fileName = file.name;
+            State.raw = res.data;
+            Prep.run();
+            App.boot(enc);
+          } catch (err) {
+            console.error(err);
+            Util.toast(`분석 실패: ${err.message}`, 'danger');
+          } finally { Util.busy(false); }
+        },
+        error: err => { Util.busy(false); Util.toast(`파싱 오류: ${err.message}`, 'danger'); }
+      });
+      } catch (err) { Util.busy(false); Util.toast(`처리 실패: ${err.message}`, 'danger'); }
+    };
+    fr.readAsArrayBuffer(file);
+  };
+  const wire = () => {
+    const dz = Util.el('dropzone'), fi = Util.el('fileInput');
+    dz.addEventListener('click', () => fi.click());
+    dz.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') fi.click(); });
+    fi.addEventListener('change', () => handle(fi.files[0]));
+    ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('drag'); }));
+    ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('drag'); }));
+    dz.addEventListener('drop', e => handle(e.dataTransfer.files[0]));
+  };
+  return { wire, handle };
+})();
+
+/* ───────────────────────── 전처리 ─────────────────────────
+   컬럼 정리·타입 추론·결측/중복 처리·지역 정규화·이상치 태깅 */
+const Prep = (() => {
+  const REGION_NORM = { // 지역명 정규화 사전
+    '서울특별시': '서울', '부산광역시': '부산', '대구광역시': '대구', '인천광역시': '인천',
+    '광주광역시': '광주', '대전광역시': '대전', '울산광역시': '울산', '세종특별자치시': '세종',
+    '경기도': '경기', '강원도': '강원', '강원특별자치도': '강원', '충청북도': '충북',
+    '충청남도': '충남', '전라북도': '전북', '전북특별자치도': '전북', '전라남도': '전남',
+    '경상북도': '경북', '경상남도': '경남', '제주특별자치도': '제주', '제주도': '제주'
+  };
+  const log = m => State.prepLog.push(m);
+
+  const inferType = values => { // 표본 기반 타입 추론
+    let num = 0, date = 0, filled = 0;
+    const sample = values.slice(0, 500);
+    for (const v of sample) {
+      if (v === null || v === undefined || String(v).trim() === '') continue;
+      filled++;
+      const s = String(v).trim().replace(/,/g, '');
+      if (s !== '' && !Number.isNaN(Number(s))) num++;
+      if (/^\d{4}-\d{2}(-\d{2})?/.test(s)) date++;
+    }
+    if (!filled) return 'empty';
+    if (date / filled > .9 && date >= num) return 'date';
+    if (num / filled > .9) return 'number';
+    return 'string';
+  };
+
+  const run = () => {
+    State.prepLog = [];
+    const t0 = performance.now();
+
+    /* 1) 컬럼명 정리: BOM·특수문자 제거, 공백 트림, 완전 빈 컬럼 제거 */
+    let cols = Object.keys(State.raw[0]).map(c => c.trim()).filter(Boolean);
+    const emptyCols = cols.filter(c => State.raw.every(r => !String(r[c] ?? '').trim()));
+    cols = cols.filter(c => !emptyCols.includes(c));
+    if (emptyCols.length) log(`완전 결측 컬럼 <b>${emptyCols.length}개</b> 제거: <code>${emptyCols.join(', ')}</code>`);
+    log(`컬럼명 정리 완료 — 사용 컬럼 <b>${cols.length}개</b>`);
+
+    /* 2) 타입 추론 */
+    const types = {};
+    cols.forEach(c => { types[c] = inferType(State.raw.map(r => r[c])); });
+    log(`데이터 타입 자동 추론: 숫자 ${cols.filter(c => types[c] === 'number').length} · 날짜 ${cols.filter(c => types[c] === 'date').length} · 문자 ${cols.filter(c => types[c] === 'string').length}`);
+
+    /* 3) 의미 컬럼 매핑 (미분양 스키마 자동 감지 + 일반 CSV 폴백) */
+    const pick = (names, type) => names.find(n => cols.includes(n))
+      || cols.find(c => types[c] === type);
+    const cRegion = pick(['지역', '시도', 'C2_OBJ'], null) || cols.find(c => types[c] === 'string');
+    const cSub = pick(['세부지역', '시군구'], null);
+    const cDate = pick(['기간', '날짜', 'PRD_DE'], 'date');
+    const cValue = pick(['값', 'DT', '미분양'], 'number');
+    if (!cDate || !cValue) throw new Error('날짜/숫자 컬럼을 찾지 못했습니다. KOSIS 미분양 CSV 형식을 확인하세요.');
+    log(`핵심 컬럼 매핑: 지역=<code>${cRegion}</code> · 세부지역=<code>${cSub ?? '없음'}</code> · 기간=<code>${cDate}</code> · 값=<code>${cValue}</code>`);
+
+    /* 4) 행 단위 정제: 숫자/날짜 변환, 지역 정규화, 결측 처리 */
+    let nullDrop = 0, coerced = 0;
+    const seen = new Set(); let dupDrop = 0;
+    const rows = [];
+    for (const r of State.raw) {
+      const rawVal = String(r[cValue] ?? '').replace(/,/g, '').trim();
+      const value = rawVal === '' || rawVal === '-' ? null : Number(rawVal);
+      if (value === null || Number.isNaN(value)) { nullDrop++; continue; } // 값 결측 행 제외
+      const dstr = String(r[cDate] ?? '').trim();
+      const date = new Date(dstr.length === 7 ? dstr + '-01' : dstr);
+      if (Number.isNaN(+date)) { nullDrop++; continue; }
+      let region = String(r[cRegion] ?? '').trim();
+      if (REGION_NORM[region]) { region = REGION_NORM[region]; coerced++; }
+      const sub = cSub ? String(r[cSub] ?? '').trim() : region;
+      const key = `${region}|${sub}|${dstr}`;
+      if (seen.has(key)) { dupDrop++; continue; } // 중복 제거(지역+세부+기간)
+      seen.add(key);
+      rows.push({ region, sub, date, ym: Util.ymKey(date), value,
+        isTotal: sub === '계' || sub === '' || sub === '소계', _src: r });
+    }
+    log(`결측·비수치 행 <b>${nullDrop}건</b> 제외 / 중복 행 <b>${dupDrop}건</b> 제거 / 지역명 정규화 <b>${coerced}건</b>`);
+
+    /* 5) IQR 이상치 태깅 (지역별 분포 기준) */
+    const byRegion = new Map();
+    rows.forEach(r => { if (!r.isTotal) (byRegion.get(r.region) ?? byRegion.set(r.region, []).get(r.region)).push(r); });
+    let outliers = 0;
+    for (const [, rs] of byRegion) {
+      const s = rs.map(r => r.value).sort((a, b) => a - b);
+      const q1 = Util.quantile(s, .25), q3 = Util.quantile(s, .75), iqr = q3 - q1;
+      const lo = q1 - 1.5 * iqr, hi = q3 + 1.5 * iqr;
+      rs.forEach(r => { r.outlier = r.value < lo || r.value > hi; if (r.outlier) outliers++; });
+    }
+    log(`IQR(1.5×) 기준 이상치 <b>${outliers}건</b> 태깅 (지역별 분포 기준, 행 보존)`);
+
+    /* 6) 도메인 확정 */
+    State.rows = rows;
+    State.columns = cols;
+    State.colTypes = types;
+    State.regions = [...new Set(rows.map(r => r.region))].sort((a, b) => a.localeCompare(b, 'ko'));
+    State.periods = [...new Set(rows.map(r => r.ym))].sort();
+    State.keyCols = { region: cRegion, sub: cSub, date: cDate, value: cValue };
+    log(`전처리 완료 — 유효 <b>${Util.fmt(rows.length)}행</b> · ${State.regions.length}개 시도 · ${State.periods.length}개월 (${(performance.now() - t0).toFixed(0)}ms)`);
+    Quality.run();
+  };
+  return { run };
+})();
+
+/* ───────────────────────── 데이터 품질 ───────────────────────── */
+const Quality = (() => {
+  const run = () => {
+    const n = State.raw.length, cols = State.columns;
+    const perCol = cols.map(c => {
+      const vals = State.raw.map(r => String(r[c] ?? '').trim());
+      const missing = vals.filter(v => v === '').length;
+      const uniq = new Set(vals.filter(v => v !== '')).size;
+      // 일관성: 추론 타입과 불일치 값 비율
+      let bad = 0, filled = 0;
+      const t = State.colTypes[c];
+      for (const v of vals) {
+        if (v === '') continue; filled++;
+        if (t === 'number' && Number.isNaN(Number(v.replace(/,/g, '')))) bad++;
+        else if (t === 'date' && Number.isNaN(+new Date(v.length === 7 ? v + '-01' : v))) bad++;
+      }
+      return { col: c, type: t, missing, missPct: missing / n * 100, uniq,
+        consistency: filled ? (1 - bad / filled) * 100 : 100 };
+    });
+    // 행 중복률
+    const sig = State.raw.map(r => cols.map(c => r[c]).join('\u241F'));
+    const dupRows = n - new Set(sig).size;
+    const completeness = 100 - Util.mean(perCol.map(p => p.missPct));
+    const consistency = Util.mean(perCol.map(p => p.consistency));
+    const uniqueness = 100 - dupRows / n * 100;
+    const validity = State.rows.length / n * 100; // 정제 생존율
+    const score = completeness * .3 + consistency * .3 + uniqueness * .2 + validity * .2;
+    State.quality = { perCol, dupRows, completeness, consistency, uniqueness, validity, score };
+  };
+
+  const render = () => {
+    const q = State.quality;
+    /* 게이지 */
+    PL.draw('qGauge', [{
+      type: 'indicator', mode: 'gauge+number',
+      value: q.score, number: { suffix: '점', font: { size: 34 } },
+      gauge: {
+        axis: { range: [0, 100], tickfont: { size: 10 } },
+        bar: { color: q.score >= 85 ? '#0CA678' : q.score >= 70 ? '#F59F00' : '#E8590C', thickness: .28 },
+        steps: [{ range: [0, 70], color: '#FDEEE3' }, { range: [70, 85], color: '#FFF4DC' }, { range: [85, 100], color: '#E3F7F0' }],
+        borderwidth: 0
+      }
+    }], { margin: { l: 26, r: 26, t: 26, b: 4 } });
+
+    Util.el('qSummary').innerHTML = `
+      <table class="table table-mini mb-0"><tbody>
+        <tr><td>완전성 Completeness</td><td class="text-end fw-semibold">${q.completeness.toFixed(1)}%</td></tr>
+        <tr><td>일관성 Consistency</td><td class="text-end fw-semibold">${q.consistency.toFixed(1)}%</td></tr>
+        <tr><td>유일성 Uniqueness</td><td class="text-end fw-semibold">${q.uniqueness.toFixed(1)}%</td></tr>
+        <tr><td>유효성 Validity</td><td class="text-end fw-semibold">${q.validity.toFixed(1)}%</td></tr>
+        <tr><td>행 중복</td><td class="text-end fw-semibold">${Util.fmt(q.dupRows)}건</td></tr>
+      </tbody></table>`;
+
+    const badge = p => p >= 99 ? 'text-bg-success' : p >= 90 ? 'text-bg-warning' : 'text-bg-danger';
+    Util.el('qTable').innerHTML = `
+      <thead><tr><th>컬럼</th><th>타입</th><th class="text-end">결측</th><th class="text-end">결측률</th>
+      <th class="text-end">고유값</th><th class="text-end">일관성</th></tr></thead><tbody>` +
+      q.perCol.map(p => `<tr>
+        <td class="fw-semibold">${Util.esc(p.col)}</td>
+        <td><span class="badge badge-q text-bg-light border">${p.type}</span></td>
+        <td class="text-end">${Util.fmt(p.missing)}</td>
+        <td class="text-end">${p.missPct.toFixed(1)}%</td>
+        <td class="text-end">${Util.fmt(p.uniq)}</td>
+        <td class="text-end"><span class="badge badge-q ${badge(p.consistency)}">${p.consistency.toFixed(1)}%</span></td>
+      </tr>`).join('') + '</tbody>';
+
+    Util.el('prepLog').innerHTML = State.prepLog.map(m => `<li>${m}</li>`).join('');
+  };
+  return { run, render };
+})();
+</script>
+<script>
+/* ───────────────────────── 집계 헬퍼 ─────────────────────────
+   필터된 행(State.f.rows)에서 파생 시리즈 생성                  */
+const Agg = (() => {
+  /* 시도 합계 행: '계' 행 우선, 없으면 시군구 합산 */
+  const regionRows = () => {
+    const totals = State.f.rows.filter(r => r.isTotal);
+    if (totals.length) return totals;
+    const m = new Map();
+    State.f.rows.forEach(r => {
+      const k = `${r.region}|${r.ym}`;
+      m.set(k, (m.get(k) ?? 0) + r.value);
+    });
+    return [...m].map(([k, value]) => {
+      const [region, ym] = k.split('|');
+      return { region, sub: '계', ym, value, date: new Date(ym + '-01'), isTotal: true };
+    });
+  };
+  /* 전국 시계열 (grain: M/Q/Y) */
+  const national = (grain = State.f.grain) => {
+    const m = new Map();
+    for (const r of regionRows()) {
+      const k = grain === 'Y' ? Util.yearKey(r.date) : grain === 'Q' ? Util.quarterKey(r.date) : r.ym;
+      if (!m.has(k)) m.set(k, { sum: 0, months: new Set() });
+      const o = m.get(k); o.sum += r.value; o.months.add(r.ym);
+    }
+    // 분기/연도는 월평균으로 표현(재고 스톡 지표 특성 반영)
+    return [...m].sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([k, o]) => ({ key: k, value: grain === 'M' ? o.sum : o.sum / o.months.size }));
+  };
+  /* 지역별 시계열 map: region -> [{ym,value}] */
+  const byRegionSeries = () => {
+    const m = new Map();
+    for (const r of regionRows()) {
+      if (!m.has(r.region)) m.set(r.region, new Map());
+      m.get(r.region).set(r.ym, (m.get(r.region).get(r.ym) ?? 0) + r.value);
+    }
+    const out = new Map();
+    for (const [reg, mm] of m)
+      out.set(reg, [...mm].sort((a, b) => a[0].localeCompare(b[0])).map(([ym, value]) => ({ ym, value })));
+    return out;
+  };
+  /* 최신월/시작월 */
+  const latestYm = () => { const p = [...new Set(regionRows().map(r => r.ym))].sort(); return p[p.length - 1]; };
+  const firstYm = () => { const p = [...new Set(regionRows().map(r => r.ym))].sort(); return p[0]; };
+  /* 시군구 레벨 (isTotal 제외) */
+  const subRows = ym => State.f.rows.filter(r => !r.isTotal && (!ym || r.ym === ym));
+  const movingAvg = (arr, w) => arr.map((_, i) =>
+    i < w - 1 ? null : Util.mean(arr.slice(i - w + 1, i + 1)));
+  const linReg = ys => { // 최소제곱 선형회귀 (x=0..n-1)
+    const n = ys.length, xs = ys.map((_, i) => i);
+    const mx = Util.mean(xs), my = Util.mean(ys);
+    const b = Util.sum(xs.map((x, i) => (x - mx) * (ys[i] - my))) / (Util.sum(xs.map(x => (x - mx) ** 2)) || 1);
+    return { slope: b, intercept: my - b * mx };
+  };
+  const pearson = (a, b) => {
+    const n = Math.min(a.length, b.length);
+    if (n < 3) return NaN;
+    const ma = Util.mean(a.slice(0, n)), mb = Util.mean(b.slice(0, n));
+    let num = 0, da = 0, db = 0;
+    for (let i = 0; i < n; i++) { const x = a[i] - ma, y = b[i] - mb; num += x * y; da += x * x; db += y * y; }
+    return num / (Math.sqrt(da * db) || 1);
+  };
+  return { regionRows, national, byRegionSeries, latestYm, firstYm, subRows, movingAvg, linReg, pearson };
+})();
+
+/* ───────────────────────── 기술통계 ───────────────────────── */
+const Stats = (() => {
+  const describe = values => {
+    const v = values.filter(x => Number.isFinite(x)).sort((a, b) => a - b);
+    const n = v.length;
+    if (!n) return null;
+    const mn = Util.mean(v);
+    const q1 = Util.quantile(v, .25), q2 = Util.quantile(v, .5), q3 = Util.quantile(v, .75);
+    const variance = Util.sum(v.map(x => (x - mn) ** 2)) / n;
+    const std = Math.sqrt(variance);
+    // 최빈값
+    const freq = new Map(); v.forEach(x => freq.set(x, (freq.get(x) ?? 0) + 1));
+    const mode = [...freq].sort((a, b) => b[1] - a[1])[0][0];
+    // 왜도·첨도 (모멘트 기반, 초과첨도)
+    const m3 = Util.sum(v.map(x => (x - mn) ** 3)) / n;
+    const m4 = Util.sum(v.map(x => (x - mn) ** 4)) / n;
+    const skew = std ? m3 / std ** 3 : 0;
+    const kurt = std ? m4 / std ** 4 - 3 : 0;
+    return { count: n, mean: mn, median: q2, mode, variance, std,
+      min: v[0], max: v[n - 1], range: v[n - 1] - v[0],
+      q1, q2, q3, iqr: q3 - q1, skew, kurt };
+  };
+
+  const render = () => {
+    const subs = Agg.subRows(); // 시군구 단위 관측치
+    const d = describe(subs.map(r => r.value));
+    if (!d) { Util.el('statsTable').innerHTML = '<tbody><tr><td>데이터 없음</td></tr></tbody>'; return; }
+    const rows = [
+      ['Count 관측수', Util.fmt(d.count)], ['Mean 평균', Util.fmt(d.mean, 1)],
+      ['Median 중앙값', Util.fmt(d.median, 1)], ['Mode 최빈값', Util.fmt(d.mode)],
+      ['Variance 분산', Util.fmt(d.variance, 1)], ['Std 표준편차', Util.fmt(d.std, 1)],
+      ['Min 최소', Util.fmt(d.min)], ['Max 최대', Util.fmt(d.max)],
+      ['Range 범위', Util.fmt(d.range)], ['Q1 (25%)', Util.fmt(d.q1, 1)],
+      ['Q2 (50%)', Util.fmt(d.q2, 1)], ['Q3 (75%)', Util.fmt(d.q3, 1)],
+      ['IQR 사분위범위', Util.fmt(d.iqr, 1)],
+      ['Skewness 왜도', d.skew.toFixed(3)], ['Kurtosis 첨도(초과)', d.kurt.toFixed(3)],
+    ];
+    Util.el('statsTable').innerHTML =
+      '<thead><tr>' + rows.map(r => `<th>${r[0]}</th>`).join('') + '</tr></thead>' +
+      '<tbody><tr>' + rows.map(r => `<td class="fw-semibold">${r[1]}</td>`).join('') + '</tr></tbody>';
+
+    /* 시도별 BoxPlot */
+    const series = new Map();
+    subs.forEach(r => (series.get(r.region) ?? series.set(r.region, []).get(r.region)).push(r.value));
+    const order = [...series].sort((a, b) => Util.mean(b[1]) - Util.mean(a[1]));
+    PL.draw('statsBox', order.map(([reg, vals]) => ({
+      type: 'box', y: vals, name: reg, boxpoints: 'outliers',
+      marker: { size: 3, color: '#E8590C' }, line: { width: 1.4 },
+      hovertemplate: `${reg}<br>%{y:,}호<extra></extra>`
+    })), { showlegend: false, yaxis: { title: { text: '미분양(호)' } }, margin: { b: 60 } });
+
+    /* 이상치 테이블 */
+    const outs = subs.filter(r => r.outlier).sort((a, b) => b.value - a.value).slice(0, 80);
+    Util.el('outlierTable').innerHTML =
+      '<thead><tr><th>#</th><th>시도</th><th>시군구</th><th>기간</th><th class="text-end">값(호)</th></tr></thead><tbody>' +
+      (outs.length ? outs.map((r, i) => `<tr><td>${i + 1}</td><td>${Util.esc(r.region)}</td>
+        <td class="fw-semibold">${Util.esc(r.sub)}</td><td class="small-mono">${r.ym}</td>
+        <td class="text-end fw-semibold" style="color:var(--risk)">${Util.fmt(r.value)}</td></tr>`).join('')
+       : '<tr><td colspan="5" class="text-center text-muted py-3">현재 필터 범위에서 IQR 이상치가 없습니다.</td></tr>') + '</tbody>';
+  };
+  return { describe, render };
+})();
+
+/* ───────────────────────── 대시보드 ───────────────────────── */
+const Dash = (() => {
+  const render = () => {
+    const nat = Agg.national('M');
+    const latest = nat[nat.length - 1], prev = nat[nat.length - 2];
+    const yoyRef = nat.find(p => p.key === (latest ? `${+latest.key.slice(0, 4) - 1}${latest.key.slice(4)}` : ''));
+    const subsLatest = Agg.subRows(Agg.latestYm());
+    const zeroCnt = subsLatest.filter(r => r.value === 0).length;
+    const topSub = [...subsLatest].sort((a, b) => b.value - a.value)[0];
+
+    const mom = prev ? (latest.value - prev.value) / (prev.value || 1) * 100 : null;
+    const yoy = yoyRef ? (latest.value - yoyRef.value) / (yoyRef.value || 1) * 100 : null;
+
+    const kpi = (label, value, delta, cls, icon) => `
+      <div class="kpi ${cls}"><div class="k-label">${label}</div>
+      <div class="k-value">${value}</div>
+      <div class="k-delta ${delta === null ? 'flat' : delta >= 0 ? 'up' : 'down'}">
+        ${icon}${delta === null ? '기준 없음' : Util.pct(delta)}</div></div>`;
+
+    Util.el('kpiStrip').innerHTML =
+      kpi(`전국 미분양 (${latest?.key ?? '-'})`, Util.fmt(latest?.value), mom,
+        mom !== null && mom > 0 ? 'risk' : 'good', '<i class="fa-solid fa-arrow-trend-' + (mom >= 0 ? 'up' : 'down') + ' me-1"></i>MoM ') +
+      kpi('전년 동월 대비', yoy === null ? '–' : Util.pct(yoy), yoy, yoy !== null && yoy > 0 ? 'risk' : 'good',
+        '<i class="fa-solid fa-calendar-days me-1"></i>YoY ') +
+      `<div class="kpi warn"><div class="k-label">최다 시군구 (${Agg.latestYm()})</div>
+        <div class="k-value" style="font-size:1.15rem">${Util.esc(topSub?.sub ?? '–')}</div>
+        <div class="k-delta flat">${Util.fmt(topSub?.value)}호 · ${Util.esc(topSub?.region ?? '')}</div></div>` +
+      `<div class="kpi"><div class="k-label">분석 대상</div>
+        <div class="k-value">${Util.fmt(State.f.rows.length)}</div>
+        <div class="k-delta flat">행 · ${State.f.regions.length}개 시도 · 미분양 0호 ${zeroCnt}곳</div></div>`;
+
+    /* 전국 추이 + MA3 */
+    const ma3 = Agg.movingAvg(nat.map(p => p.value), 3);
+    PL.draw('dashTrend', [
+      { type: 'scatter', mode: 'lines+markers', x: nat.map(p => p.key), y: nat.map(p => p.value),
+        name: '전국 미분양', line: { color: '#E8590C', width: 2.4 }, marker: { size: 5 },
+        fill: 'tozeroy', fillcolor: 'rgba(232,89,12,.06)',
+        hovertemplate: '%{x}<br>%{y:,}호<extra></extra>' },
+      { type: 'scatter', mode: 'lines', x: nat.map(p => p.key), y: ma3,
+        name: '이동평균(3M)', line: { color: '#16233B', width: 1.6, dash: 'dot' },
+        hovertemplate: 'MA3 %{y:,.0f}호<extra></extra>' },
+    ], { legend: { orientation: 'h', y: 1.12 }, yaxis: { title: { text: '호' } } });
+
+    /* 시·도 순위 */
+    const regSeries = Agg.byRegionSeries();
+    const lym = Agg.latestYm();
+    const rank = [...regSeries].map(([reg, s]) => {
+      const last = s.find(p => p.ym === lym);
+      const first = s[0];
+      return { reg, v: last?.value ?? 0, g: first && first.value ? ((last?.value ?? 0) - first.value) / first.value * 100 : null };
+    }).sort((a, b) => a.v - b.v);
+    PL.draw('dashRank', [{
+      type: 'bar', orientation: 'h', x: rank.map(r => r.v), y: rank.map(r => r.reg),
+      marker: { color: rank.map(r => r.g !== null && r.g > 0 ? '#E8590C' : '#0CA678') },
+      text: rank.map(r => Util.fmt(r.v)), textposition: 'outside', cliponaxis: false,
+      hovertemplate: '%{y}: %{x:,}호<extra></extra>'
+    }], { margin: { l: 52, r: 60 }, xaxis: { title: { text: `${lym} 미분양(호) · 색: 기간 내 증(주홍)/감(청록)` } } });
+
+    /* 히트맵 */
+    const yms = [...new Set(Agg.regionRows().map(r => r.ym))].sort();
+    const regs = [...regSeries.keys()].sort((a, b) => {
+      const va = regSeries.get(a).find(p => p.ym === lym)?.value ?? 0;
+      const vb = regSeries.get(b).find(p => p.ym === lym)?.value ?? 0;
+      return va - vb;
+    });
+    const z = regs.map(reg => yms.map(ym => regSeries.get(reg).find(p => p.ym === ym)?.value ?? null));
+    PL.draw('dashHeat', [{
+      type: 'heatmap', x: yms, y: regs, z,
+      colorscale: [[0, '#F4F6F9'], [.5, '#F8B57C'], [1, '#C43E00']],
+      hovertemplate: '%{y} · %{x}<br>%{z:,}호<extra></extra>', colorbar: { thickness: 10 }
+    }], { margin: { l: 52 } });
+
+    /* 상관행렬: 지역 시계열 간 Pearson */
+    const vecs = regs.map(reg => yms.map(ym => regSeries.get(reg).find(p => p.ym === ym)?.value ?? 0));
+    const corr = vecs.map(a => vecs.map(b => +Agg.pearson(a, b).toFixed(2)));
+    PL.draw('dashCorr', [{
+      type: 'heatmap', x: regs, y: regs, z: corr, zmin: -1, zmax: 1,
+      colorscale: [[0, '#1971C2'], [.5, '#F4F6F9'], [1, '#E8590C']],
+      hovertemplate: '%{y} ↔ %{x}<br>r = %{z}<extra></extra>', colorbar: { thickness: 10 }
+    }], { margin: { l: 52, b: 60 } });
+
+    /* 분포: 히스토그램 + 박스 */
+    const vals = Agg.subRows().map(r => r.value).filter(v => v > 0);
+    PL.draw('dashDist', [
+      { type: 'histogram', x: vals, nbinsx: 40, name: '히스토그램',
+        marker: { color: '#3056D3', opacity: .85 }, hovertemplate: '구간 %{x}<br>%{y}건<extra></extra>' },
+      { type: 'box', x: vals, name: '박스', yaxis: 'y2', orientation: 'h',
+        marker: { color: '#E8590C', size: 3 }, boxpoints: 'outliers', hoverinfo: 'x' },
+    ], {
+      grid: { rows: 2, columns: 1, roworder: 'top to bottom' },
+      yaxis: { domain: [.32, 1], title: { text: '빈도' } },
+      yaxis2: { domain: [0, .22], visible: false },
+      xaxis: { title: { text: '미분양(호, 0 제외)' } }, showlegend: false
+    });
+  };
+  return { render };
+})();
+</script>
+<script>
+/* ───────────────────────── EDA 차트 빌더 (14종) ───────────────────────── */
+const EDA = (() => {
+  const NOTE = {
+    bar: '필터 기간 전체의 시·도별 미분양 <b>월평균</b>을 비교합니다. 재고(스톡) 지표이므로 합계 대신 평균이 규모 비교에 적합합니다.',
+    stackedbar: '월별 전국 미분양을 시·도별로 쌓아 구성 변화를 봅니다. 특정 지역의 기여도 변화가 색 띠 두께로 드러납니다.',
+    line: '시·도별 월별 추이입니다. 범례 클릭으로 지역을 켜고 끌 수 있습니다.',
+    area: '시·도 누적 영역으로 전국 총량과 구성비를 동시에 봅니다.',
+    histogram: '시군구 단위 관측치(0호 제외)의 분포입니다. 오른쪽 긴 꼬리는 소수 지역에 미분양이 집중됨을 뜻합니다.',
+    box: '시·도별 시군구 분포를 사분위로 요약합니다. 점은 IQR 밖 이상치입니다.',
+    scatter: 'X: 기간 평균, Y: 표준편차. 우상단은 <b>규모도 크고 변동도 큰</b> 관리 대상 지역입니다.',
+    bubble: 'X: 최신월 미분양, Y: 기간 증감률, 크기: 평균 규모. 우상단 버블이 위험 사분면입니다.',
+    heatmap: '지역×기간 격자로 언제·어디서 미분양이 짙어졌는지 한눈에 봅니다.',
+    calendar: '연×월 캘린더 히트맵으로 전국 미분양의 계절성·연차 흐름을 봅니다.',
+    treemap: '시도 → 시군구 위계로 최신월 미분양 구성을 면적으로 표현합니다.',
+    sunburst: '중심(전국)에서 시도, 시군구로 뻗는 방사형 구성도입니다. 조각 클릭 시 드릴다운됩니다.',
+    radar: '최신월 시·도 프로파일(최대값 대비 정규화)로 지역 간 상대적 부담을 비교합니다.',
+    pie: '최신월 시·도 점유율입니다. 상위 지역 외는 "기타"로 묶습니다.',
+  };
+
+  const draw = () => {
+    const type = Util.el('edaChartType').value;
+    Util.el('edaNote').innerHTML = NOTE[type] ?? '';
+    const regSeries = Agg.byRegionSeries();
+    const yms = [...new Set(Agg.regionRows().map(r => r.ym))].sort();
+    const lym = Agg.latestYm();
+    const L = { showlegend: true, legend: { orientation: 'h', y: -0.18 } };
+
+    switch (type) {
+      case 'bar': {
+        const d = [...regSeries].map(([reg, s]) => ({ reg, v: Util.mean(s.map(p => p.value)) }))
+          .sort((a, b) => b.v - a.v);
+        PL.draw('edaChart', [{ type: 'bar', x: d.map(x => x.reg), y: d.map(x => x.v),
+          marker: { color: '#3056D3' }, hovertemplate: '%{x}<br>월평균 %{y:,.0f}호<extra></extra>' }],
+          { yaxis: { title: { text: '월평균 미분양(호)' } }, showlegend: false });
+        break;
+      }
+      case 'stackedbar': {
+        const traces = [...regSeries].map(([reg, s]) => ({
+          type: 'bar', name: reg, x: yms,
+          y: yms.map(ym => s.find(p => p.ym === ym)?.value ?? 0),
+          hovertemplate: `${reg} %{y:,}호<extra></extra>` }));
+        PL.draw('edaChart', traces, { ...L, barmode: 'stack', yaxis: { title: { text: '호' } } });
+        break;
+      }
+      case 'line': case 'area': {
+        const traces = [...regSeries].map(([reg, s]) => ({
+          type: 'scatter', mode: 'lines', name: reg,
+          x: s.map(p => p.ym), y: s.map(p => p.value),
+          stackgroup: type === 'area' ? 'one' : undefined, line: { width: 1.7 },
+          hovertemplate: `${reg} %{y:,.0f}호<extra></extra>` }));
+        PL.draw('edaChart', traces, { ...L, yaxis: { title: { text: '호' } }, hovermode: 'x unified' });
+        break;
+      }
+      case 'histogram': {
+        const vals = Agg.subRows().map(r => r.value).filter(v => v > 0);
+        PL.draw('edaChart', [{ type: 'histogram', x: vals, nbinsx: 50, marker: { color: '#E8590C' } }],
+          { xaxis: { title: { text: '미분양(호)' } }, yaxis: { title: { text: '빈도' } }, showlegend: false });
+        break;
+      }
+      case 'box': {
+        const m = new Map();
+        Agg.subRows().forEach(r => (m.get(r.region) ?? m.set(r.region, []).get(r.region)).push(r.value));
+        PL.draw('edaChart', [...m].sort((a, b) => Util.mean(b[1]) - Util.mean(a[1]))
+          .map(([reg, v]) => ({ type: 'box', name: reg, y: v, boxpoints: 'outliers', marker: { size: 3 } })),
+          { showlegend: false, yaxis: { title: { text: '호' } } });
+        break;
+      }
+      case 'scatter': {
+        const d = [...regSeries].map(([reg, s]) => {
+          const vs = s.map(p => p.value);
+          return { reg, m: Util.mean(vs), sd: Math.sqrt(Util.mean(vs.map(v => (v - Util.mean(vs)) ** 2))) };
+        });
+        PL.draw('edaChart', [{ type: 'scatter', mode: 'markers+text', x: d.map(x => x.m), y: d.map(x => x.sd),
+          text: d.map(x => x.reg), textposition: 'top center', textfont: { size: 10 },
+          marker: { size: 11, color: '#3056D3', opacity: .8 },
+          hovertemplate: '%{text}<br>평균 %{x:,.0f} · σ %{y:,.0f}<extra></extra>' }],
+          { xaxis: { title: { text: '기간 평균(호)' } }, yaxis: { title: { text: '표준편차(호)' } }, showlegend: false });
+        break;
+      }
+      case 'bubble': {
+        const first = Agg.firstYm();
+        const d = [...regSeries].map(([reg, s]) => {
+          const v0 = s.find(p => p.ym === first)?.value ?? 0;
+          const v1 = s.find(p => p.ym === lym)?.value ?? 0;
+          return { reg, x: v1, y: v0 ? (v1 - v0) / v0 * 100 : 0, size: Util.mean(s.map(p => p.value)) };
+        });
+        PL.draw('edaChart', [{ type: 'scatter', mode: 'markers+text', x: d.map(p => p.x), y: d.map(p => p.y),
+          text: d.map(p => p.reg), textposition: 'top center', textfont: { size: 10 },
+          marker: { size: d.map(p => Math.sqrt(p.size + 1)), sizemode: 'diameter',
+            sizeref: Math.sqrt(Math.max(...d.map(p => p.size)) + 1) / 46,
+            color: d.map(p => p.y), colorscale: [[0, '#0CA678'], [.5, '#F4F6F9'], [1, '#E8590C']],
+            cmid: 0, line: { color: '#16233B', width: .6 } },
+          hovertemplate: '%{text}<br>최신 %{x:,}호 · 증감 %{y:.1f}%<extra></extra>' }],
+          { xaxis: { title: { text: `최신월(${lym}) 미분양(호)` } },
+            yaxis: { title: { text: '기간 증감률(%)' } }, showlegend: false });
+        break;
+      }
+      case 'heatmap': {
+        const regs = [...regSeries.keys()];
+        const z = regs.map(reg => yms.map(ym => regSeries.get(reg).find(p => p.ym === ym)?.value ?? null));
+        PL.draw('edaChart', [{ type: 'heatmap', x: yms, y: regs, z,
+          colorscale: [[0, '#F4F6F9'], [.5, '#F8B57C'], [1, '#C43E00']],
+          hovertemplate: '%{y} · %{x}<br>%{z:,}호<extra></extra>' }], { margin: { l: 56 } });
+        break;
+      }
+      case 'calendar': {
+        const nat = Agg.national('M');
+        const years = [...new Set(nat.map(p => p.key.slice(0, 4)))].sort();
+        const months = ['01','02','03','04','05','06','07','08','09','10','11','12'];
+        const z = years.map(y => months.map(m => nat.find(p => p.key === `${y}-${m}`)?.value ?? null));
+        PL.draw('edaChart', [{ type: 'heatmap', x: months.map(m => `${+m}월`), y: years, z,
+          colorscale: [[0, '#E3F7F0'], [.5, '#FFF4DC'], [1, '#E8590C']], xgap: 3, ygap: 3,
+          hovertemplate: '%{y}년 %{x}<br>%{z:,}호<extra></extra>', colorbar: { thickness: 10 } }],
+          { yaxis: { autorange: 'reversed' } });
+        break;
+      }
+      case 'treemap': case 'sunburst': {
+        const subs = Agg.subRows(lym).filter(r => r.value > 0);
+        const regTot = new Map();
+        subs.forEach(r => regTot.set(r.region, (regTot.get(r.region) ?? 0) + r.value));
+        const labels = ['전국'], parents = [''], values = [Util.sum([...regTot.values()])], ids = ['전국'];
+        for (const [reg, v] of regTot) { ids.push(`R:${reg}`); labels.push(reg); parents.push('전국'); values.push(v); }
+        for (const r of subs) { ids.push(`S:${r.region}:${r.sub}`); labels.push(r.sub); parents.push(`R:${r.region}`); values.push(r.value); }
+        PL.draw('edaChart', [{ type, ids, labels, parents, values, branchvalues: 'total',
+          maxdepth: type === 'treemap' ? 2 : 3, textinfo: 'label+value',
+          hovertemplate: '%{label}<br>%{value:,}호 · 전국 대비 %{percentRoot:.1%}<extra></extra>',
+          marker: { colorscale: [[0, '#FDEEE3'], [1, '#C43E00']], line: { color: '#fff', width: 1 } } }],
+          { margin: { l: 8, r: 8, t: 8, b: 8 } });
+        break;
+      }
+      case 'radar': {
+        const d = [...regSeries].map(([reg, s]) => ({ reg, v: s.find(p => p.ym === lym)?.value ?? 0 }));
+        const mx = Math.max(...d.map(x => x.v), 1);
+        PL.draw('edaChart', [{ type: 'scatterpolar', mode: 'lines+markers',
+          r: [...d.map(x => x.v / mx * 100), d[0].v / mx * 100],
+          theta: [...d.map(x => x.reg), d[0].reg], fill: 'toself',
+          fillcolor: 'rgba(232,89,12,.14)', line: { color: '#E8590C' },
+          hovertemplate: '%{theta}: 최대 대비 %{r:.0f}%<extra></extra>' }],
+          { polar: { radialaxis: { range: [0, 100], ticksuffix: '%' } }, showlegend: false });
+        break;
+      }
+      case 'pie': {
+        const d = [...regSeries].map(([reg, s]) => ({ reg, v: s.find(p => p.ym === lym)?.value ?? 0 }))
+          .sort((a, b) => b.v - a.v);
+        const top = d.slice(0, 8), etc = Util.sum(d.slice(8).map(x => x.v));
+        PL.draw('edaChart', [{ type: 'pie',
+          labels: [...top.map(x => x.reg), ...(etc ? ['기타'] : [])],
+          values: [...top.map(x => x.v), ...(etc ? [etc] : [])],
+          hole: .45, textinfo: 'label+percent', sort: false,
+          hovertemplate: '%{label}: %{value:,}호 (%{percent})<extra></extra>' }],
+          { showlegend: false, margin: { t: 24, b: 24 },
+            annotations: [{ text: `${lym}<br>점유율`, showarrow: false, font: { size: 13 } }] });
+        break;
+      }
+    }
+  };
+  return { draw };
+})();
+
+/* ───────────────────────── 시계열 분석 ───────────────────────── */
+const TS = (() => {
+  const render = () => {
+    const grain = State.f.grain;
+    const nat = Agg.national(grain);
+    const keys = nat.map(p => p.key), vals = nat.map(p => p.value);
+    const w = Math.min(+Util.el('tsMA').value, Math.max(2, vals.length));
+    const ma = Agg.movingAvg(vals, w);
+    const { slope, intercept } = Agg.linReg(vals);
+    const trend = vals.map((_, i) => intercept + slope * i);
+    const gLabel = { M: '월', Q: '분기', Y: '연' }[grain];
+
+    PL.draw('tsMain', [
+      { type: 'bar', x: keys, y: vals, name: `원계열(${gLabel}별)`,
+        marker: { color: 'rgba(48,86,211,.28)' }, hovertemplate: '%{x}<br>%{y:,.0f}호<extra></extra>' },
+      { type: 'scatter', mode: 'lines', x: keys, y: ma, name: `이동평균 ${w}`,
+        line: { color: '#E8590C', width: 2.6 }, hovertemplate: 'MA %{y:,.0f}<extra></extra>' },
+      { type: 'scatter', mode: 'lines', x: keys, y: trend, name: '선형추세',
+        line: { color: '#16233B', width: 1.4, dash: 'dash' },
+        hovertemplate: '추세 %{y:,.0f}<extra></extra>' },
+    ], { legend: { orientation: 'h', y: 1.1 }, yaxis: { title: { text: '호' } },
+         annotations: [{ xref: 'paper', yref: 'paper', x: .99, y: .02, showarrow: false, align: 'right',
+           text: `추세 기울기: ${gLabel}당 ${slope >= 0 ? '+' : ''}${Util.fmt(slope, 0)}호`,
+           font: { size: 11, color: slope >= 0 ? '#E8590C' : '#0CA678' } }] });
+
+    /* MoM / YoY는 월 기준 고정 */
+    const m = Agg.national('M');
+    const mom = m.map((p, i) => i === 0 || !m[i - 1].value ? null : (p.value - m[i - 1].value) / m[i - 1].value * 100);
+    const yoy = m.map(p => {
+      const ref = m.find(q => q.key === `${+p.key.slice(0, 4) - 1}${p.key.slice(4)}`);
+      return ref && ref.value ? (p.value - ref.value) / ref.value * 100 : null;
+    });
+    const diverging = (id, ys, label) => PL.draw(id, [{
+      type: 'bar', x: m.map(p => p.key), y: ys,
+      marker: { color: ys.map(v => v === null ? '#DDE3EC' : v >= 0 ? '#E8590C' : '#0CA678') },
+      hovertemplate: `%{x}<br>${label} %{y:.1f}%<extra></extra>`
+    }], { showlegend: false, yaxis: { title: { text: `${label} %` }, zerolinecolor: '#16233B', zerolinewidth: 1.4 } });
+    diverging('tsMoM', mom, 'MoM');
+    diverging('tsYoY', yoy, 'YoY');
+  };
+  return { render };
+})();
+
+/* ───────────────────────── 지역 분석 ───────────────────────── */
+const Region = (() => {
+  const render = () => {
+    const N = State.f.topN, lym = Agg.latestYm();
+    const subs = Agg.subRows(lym);
+    const sorted = [...subs].sort((a, b) => b.value - a.value);
+    const hbar = (id, data, color) => PL.draw(id, [{
+      type: 'bar', orientation: 'h',
+      x: data.map(r => r.value), y: data.map(r => `${r.sub}·${r.region}`),
+      marker: { color }, text: data.map(r => Util.fmt(r.value)), textposition: 'outside', cliponaxis: false,
+      hovertemplate: '%{y}<br>%{x:,}호<extra></extra>'
+    }], { margin: { l: 118, r: 56 }, yaxis: { autorange: 'reversed' },
+          xaxis: { title: { text: `${lym} 미분양(호)` } }, showlegend: false });
+
+    hbar('regTop', sorted.slice(0, N), '#E8590C');
+    hbar('regBottom', sorted.filter(r => r.value > 0).slice(-N).reverse(), '#0CA678');
+
+    /* 시·도 증감률 */
+    const regSeries = Agg.byRegionSeries();
+    const first = Agg.firstYm();
+    const growth = [...regSeries].map(([reg, s]) => {
+      const v0 = s.find(p => p.ym === first)?.value ?? 0;
+      const v1 = s.find(p => p.ym === lym)?.value ?? 0;
+      return { reg, g: v0 ? (v1 - v0) / v0 * 100 : (v1 > 0 ? 100 : 0), v0, v1 };
+    }).sort((a, b) => b.g - a.g);
+    PL.draw('regGrowth', [{
+      type: 'bar', x: growth.map(r => r.reg), y: growth.map(r => r.g),
+      marker: { color: growth.map(r => r.g >= 0 ? '#E8590C' : '#0CA678') },
+      customdata: growth.map(r => [Util.fmt(r.v0), Util.fmt(r.v1)]),
+      hovertemplate: '%{x}<br>%{customdata[0]}호 → %{customdata[1]}호 (%{y:.1f}%)<extra></extra>'
+    }], { showlegend: false, yaxis: { title: { text: `${first} → ${lym} 증감률(%)` }, zerolinecolor: '#16233B', zerolinewidth: 1.4 } });
+
+    /* 점유율 Treemap */
+    const regTot = new Map();
+    subs.filter(r => r.value > 0).forEach(r => regTot.set(r.region, (regTot.get(r.region) ?? 0) + r.value));
+    const total = Util.sum([...regTot.values()]) || 1;
+    PL.draw('regTreemap', [{
+      type: 'treemap', labels: [...regTot.keys()], parents: [...regTot.keys()].map(() => ''),
+      values: [...regTot.values()], textinfo: 'label+percent root',
+      hovertemplate: '%{label}<br>%{value:,}호 · 점유율 %{percentRoot:.1%}<extra></extra>',
+      marker: { colors: [...regTot.values()], colorscale: [[0, '#FDEEE3'], [1, '#C43E00']], line: { color: '#fff', width: 1.5 } }
+    }], { margin: { l: 8, r: 8, t: 8, b: 8 } });
+
+    /* 위험 사분면 Bubble (시군구, 최신 상위) */
+    const firstSubs = new Map(Agg.subRows(first).map(r => [`${r.region}|${r.sub}`, r.value]));
+    const avgMap = new Map();
+    Agg.subRows().forEach(r => {
+      const k = `${r.region}|${r.sub}`;
+      if (!avgMap.has(k)) avgMap.set(k, []);
+      avgMap.get(k).push(r.value);
+    });
+    const bub = sorted.slice(0, 40).map(r => {
+      const k = `${r.region}|${r.sub}`, v0 = firstSubs.get(k) ?? 0;
+      return { name: `${r.sub}(${r.region})`, x: r.value,
+        y: v0 ? (r.value - v0) / v0 * 100 : (r.value > 0 ? 100 : 0),
+        size: Util.mean(avgMap.get(k) ?? [r.value]) };
+    });
+    PL.draw('regBubble', [{
+      type: 'scatter', mode: 'markers', x: bub.map(b => b.x), y: bub.map(b => b.y),
+      text: bub.map(b => b.name),
+      marker: { size: bub.map(b => Math.sqrt(b.size + 1)), sizemode: 'diameter',
+        sizeref: Math.sqrt(Math.max(...bub.map(b => b.size)) + 1) / 40,
+        color: bub.map(b => b.y), colorscale: [[0, '#0CA678'], [.5, '#F4F6F9'], [1, '#E8590C']],
+        cmid: 0, line: { color: '#16233B', width: .6 } },
+      hovertemplate: '%{text}<br>최신 %{x:,}호 · 증감 %{y:.1f}% <extra></extra>'
+    }], { xaxis: { title: { text: `최신월(${lym}) 미분양(호)` }, type: 'log' },
+          yaxis: { title: { text: `기간(${first}→${lym}) 증감률(%)` }, zerolinecolor: '#16233B' },
+          showlegend: false,
+          annotations: [{ xref: 'paper', yref: 'paper', x: .98, y: .98, showarrow: false,
+            text: '↗ 규모·증가 동반 = 위험 사분면', font: { size: 11, color: '#E8590C' } }] });
+  };
+  return { render };
+})();
+</script>
+<script>
+/* ───────────────────────── 가상 스크롤 테이블 ─────────────────────────
+   10만 행+ 대응: 보이는 창(window)만 DOM 렌더 · 정렬 · 열/전문 검색   */
+const VTable = (() => {
+  const ROW_H = 30, BUFFER = 8;
+  let view = [], sortCol = null, sortDir = 1, cols = [];
+
+  const displayCols = () => {
+    // 노이즈 메타 컬럼은 뒤로, 핵심 컬럼 우선
+    const key = [State.keyCols.region, State.keyCols.sub, State.keyCols.date, State.keyCols.value].filter(Boolean);
+    const rest = State.columns.filter(c => !key.includes(c));
+    return [...key, ...rest];
+  };
+
+  const buildView = () => {
+    const q = Util.el('vtSearch').value.trim().toLowerCase();
+    const col = Util.el('vtCol').value;
+    view = State.f.rows.filter(r => {
+      if (!q) return true;
+      if (col) return String(r._src[col] ?? '').toLowerCase().includes(q);
+      return cols.some(c => String(r._src[c] ?? '').toLowerCase().includes(q));
+    });
+    if (sortCol) {
+      const numeric = State.colTypes[sortCol] === 'number';
+      view.sort((a, b) => {
+        const va = a._src[sortCol] ?? '', vb = b._src[sortCol] ?? '';
+        return numeric
+          ? (Number(String(va).replace(/,/g, '')) - Number(String(vb).replace(/,/g, ''))) * sortDir
+          : String(va).localeCompare(String(vb), 'ko') * sortDir;
+      });
+    }
+    Util.el('vtCount').textContent = `${Util.fmt(view.length)} / ${Util.fmt(State.f.rows.length)}행`;
+    paint(true);
+  };
+
+  const paint = (resetScroll = false) => {
+    const scroll = Util.el('vtScroll');
+    if (resetScroll) scroll.scrollTop = 0;
+    const tbody = Util.el('vtTable').querySelector('tbody');
+    const start = Math.max(0, Math.floor(scroll.scrollTop / ROW_H) - BUFFER);
+    const count = Math.ceil(scroll.clientHeight / ROW_H) + BUFFER * 2;
+    const slice = view.slice(start, start + count);
+    // 위/아래 스페이서로 전체 높이 유지 (lazy rendering)
+    tbody.innerHTML =
+      `<tr style="height:${start * ROW_H}px"><td colspan="${cols.length}" style="padding:0;border:0"></td></tr>` +
+      slice.map(r => `<tr style="height:${ROW_H}px">` +
+        cols.map(c => `<td title="${Util.esc(r._src[c])}">${Util.esc(r._src[c])}</td>`).join('') + '</tr>').join('') +
+      `<tr style="height:${Math.max(0, (view.length - start - slice.length)) * ROW_H}px"><td colspan="${cols.length}" style="padding:0;border:0"></td></tr>`;
+    Util.el('vtMeta').textContent =
+      `표시 중: ${Util.fmt(start + 1)}–${Util.fmt(Math.min(start + count, view.length))}행 · 정렬: ${sortCol ?? '없음'} · 가상 렌더링 활성`;
+  };
+
+  const init = () => {
+    cols = displayCols();
+    Util.el('vtTable').querySelector('thead').innerHTML =
+      '<tr>' + cols.map(c => `<th data-col="${Util.esc(c)}">${Util.esc(c)}<span class="dir"></span></th>`).join('') + '</tr>';
+    Util.el('vtCol').innerHTML = '<option value="">모든 열</option>' +
+      cols.map(c => `<option value="${Util.esc(c)}">${Util.esc(c)}</option>`).join('');
+    Util.el('vtTable').querySelector('thead').onclick = e => {
+      const th = e.target.closest('th'); if (!th) return;
+      const c = th.dataset.col;
+      if (sortCol === c) sortDir *= -1; else { sortCol = c; sortDir = 1; }
+      document.querySelectorAll('.vt-table th .dir').forEach(s => s.textContent = '');
+      th.querySelector('.dir').textContent = sortDir === 1 ? '▲' : '▼';
+      buildView();
+    };
+    Util.el('vtScroll').onscroll = Util.debounce(() => paint(), 16);
+    Util.el('vtSearch').oninput = Util.debounce(buildView, 220);
+    Util.el('vtCol').onchange = buildView;
+    buildView();
+  };
+  return { init, refresh: buildView };
+})();
+
+/* ───────────────────────── 자동 인사이트 (규칙 기반) ───────────────────────── */
+const Insights = (() => {
+  const item = (kind, icon, title, body) => `
+    <div class="insight-item ${kind}">
+      <div class="ic"><i class="fa-solid ${icon}"></i></div>
+      <div><h4>${title}</h4><p>${body}</p></div>
+    </div>`;
+
+  const render = () => {
+    const out = [];
+    const nat = Agg.national('M');
+    if (nat.length < 2) { Util.el('insightList').innerHTML = item('warn', 'fa-circle-exclamation', '데이터 부족', '인사이트 생성에는 2개월 이상의 데이터가 필요합니다.'); return; }
+    const first = nat[0], last = nat[nat.length - 1], prev = nat[nat.length - 2];
+    const lym = Agg.latestYm();
+
+    /* 1. 전체 추세 방향 */
+    const { slope } = Agg.linReg(nat.map(p => p.value));
+    const totalChg = (last.value - first.value) / (first.value || 1) * 100;
+    out.push(item(slope > 0 ? 'risk' : 'good', slope > 0 ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down',
+      `전국 미분양, 분석 기간 중 ${totalChg >= 0 ? '증가' : '감소'} 추세`,
+      `${first.key} <b>${Util.fmt(first.value)}호</b> → ${last.key} <b>${Util.fmt(last.value)}호</b>로
+       <b>${Util.pct(totalChg)}</b> 변화했습니다. 선형추세 기울기는 월 ${slope >= 0 ? '+' : ''}${Util.fmt(slope, 0)}호로,
+       ${slope > 0 ? '재고가 구조적으로 쌓이는 국면' : '해소가 진행되는 국면'}입니다.`));
+
+    /* 2. 최근 모멘텀 (MoM) */
+    const mom = prev.value ? (last.value - prev.value) / prev.value * 100 : null;
+    if (mom !== null) {
+      const streakDir = Math.sign(last.value - prev.value);
+      let streak = 0;
+      for (let i = nat.length - 1; i > 0; i--) {
+        if (Math.sign(nat[i].value - nat[i - 1].value) === streakDir && streakDir !== 0) streak++; else break;
+      }
+      out.push(item(mom > 0 ? 'risk' : 'good', 'fa-gauge-high',
+        `최신월 모멘텀: 전월 대비 ${Util.pct(mom)}`,
+        `${last.key} 전국 미분양은 전월보다 <b>${Util.fmt(Math.abs(last.value - prev.value))}호 ${mom >= 0 ? '늘어' : '줄어'}</b>
+         ${streak >= 3 ? `<b>${streak}개월 연속 ${mom >= 0 ? '증가' : '감소'}</b> 흐름이 이어지고 있습니다.` : '단기 흐름은 아직 방향성이 뚜렷하지 않습니다.'}`));
+    }
+
+    /* 3. YoY */
+    const yoyRef = nat.find(p => p.key === `${+last.key.slice(0, 4) - 1}${last.key.slice(4)}`);
+    if (yoyRef && yoyRef.value) {
+      const yoy = (last.value - yoyRef.value) / yoyRef.value * 100;
+      out.push(item(yoy > 0 ? 'risk' : 'good', 'fa-calendar-days',
+        `전년 동월 대비 ${Util.pct(yoy)}`,
+        `${yoyRef.key} ${Util.fmt(yoyRef.value)}호 대비 ${last.key}은 ${Util.fmt(last.value)}호로,
+         계절 효과를 제거해도 ${yoy > 0 ? '부담이 커진' : '부담이 완화된'} 것으로 판단됩니다.`));
+    }
+
+    /* 4. 지역 집중도 (Top3 점유율) */
+    const regSeries = Agg.byRegionSeries();
+    const latestByReg = [...regSeries].map(([reg, s]) => ({ reg, v: s.find(p => p.ym === lym)?.value ?? 0 }))
+      .sort((a, b) => b.v - a.v);
+    const tot = Util.sum(latestByReg.map(r => r.v)) || 1;
+    const top3 = latestByReg.slice(0, 3);
+    const share3 = Util.sum(top3.map(r => r.v)) / tot * 100;
+    out.push(item(share3 > 55 ? 'warn' : 'info', 'fa-layer-group',
+      `상위 3개 시·도가 전체의 ${share3.toFixed(1)}% 차지`,
+      `${top3.map(r => `<b>${r.reg}</b>(${Util.fmt(r.v)}호)`).join(', ')} 순으로,
+       ${share3 > 55 ? '미분양이 소수 지역에 뚜렷하게 집중되어 있어 지역 맞춤 대응이 필요합니다.'
+        : '지역 간 분산이 비교적 고른 편입니다.'}`));
+
+    /* 5. 급증/급감 시군구 */
+    const firstYm = Agg.firstYm();
+    const f = new Map(Agg.subRows(firstYm).map(r => [`${r.region}|${r.sub}`, r.value]));
+    const deltas = Agg.subRows(lym).map(r => {
+      const v0 = f.get(`${r.region}|${r.sub}`) ?? 0;
+      return { name: `${r.region} ${r.sub}`, d: r.value - v0, v0, v1: r.value };
+    });
+    const up = [...deltas].sort((a, b) => b.d - a.d)[0];
+    const down = [...deltas].sort((a, b) => a.d - b.d)[0];
+    if (up && up.d > 0) out.push(item('risk', 'fa-fire',
+      `최대 증가 지역: ${up.name}`,
+      `${firstYm} ${Util.fmt(up.v0)}호 → ${lym} ${Util.fmt(up.v1)}호로 <b>+${Util.fmt(up.d)}호</b> 늘어
+       분석 기간 중 절대 증가폭이 가장 큽니다. 신규 공급 물량과 청약 경쟁률 점검이 권장됩니다.`));
+    if (down && down.d < 0) out.push(item('good', 'fa-droplet-slash',
+      `최대 해소 지역: ${down.name}`,
+      `같은 기간 <b>${Util.fmt(Math.abs(down.d))}호가 해소</b>되어(${Util.fmt(down.v0)}→${Util.fmt(down.v1)}호)
+       감소폭 1위를 기록했습니다.`));
+
+    /* 6. 이상치 요약 */
+    const outs = State.f.rows.filter(r => !r.isTotal && r.outlier);
+    if (outs.length) {
+      const byReg = new Map();
+      outs.forEach(r => byReg.set(r.region, (byReg.get(r.region) ?? 0) + 1));
+      const topReg = [...byReg].sort((a, b) => b[1] - a[1])[0];
+      out.push(item('warn', 'fa-triangle-exclamation',
+        `IQR 이상치 ${Util.fmt(outs.length)}건 감지`,
+        `지역별 통상 분포를 벗어난 관측치가 존재하며, <b>${topReg[0]}</b>에서 ${topReg[1]}건으로 가장 많습니다.
+         통계 분석 탭의 이상치 목록에서 개별 확인이 가능합니다.`));
+    }
+
+    /* 7. 분포 형태 */
+    const d = Stats.describe(Agg.subRows().map(r => r.value));
+    if (d) out.push(item('info', 'fa-bell-curve',
+      `분포 진단: 왜도 ${d.skew.toFixed(2)} · 첨도 ${d.kurt.toFixed(2)}`,
+      `시군구 관측치는 ${d.skew > 1 ? '오른쪽 꼬리가 매우 긴 분포로, 평균(' + Util.fmt(d.mean, 0) + '호)보다 중앙값(' + Util.fmt(d.median, 0) + '호)이 대표값으로 적합합니다'
+        : '비교적 대칭에 가까운 분포입니다'}.
+       ${d.kurt > 3 ? ' 첨도가 높아 극단값 발생 가능성이 정규분포 가정보다 큽니다.' : ''}`));
+
+    Util.el('insightList').innerHTML = out.join('');
+  };
+  return { render };
+})();
+</script>
+<script>
+/* ───────────────────────── 내보내기 ───────────────────────── */
+/* ───────────────────────── 합성 샘플 데이터 ─────────────────────────
+   CSV가 없어도 앱을 체험할 수 있도록 스키마 호환 데이터를 즉석 생성 */
+const Sample = (() => {
+  const SUBS = {
+    서울: ['종로구', '강남구', '노원구'], 부산: ['해운대구', '사상구', '기장군'],
+    대구: ['달서구', '수성구', '북구'], 인천: ['연수구', '서구', '미추홀구'],
+    경기: ['평택시', '안성시', '이천시', '용인시'], 강원: ['원주시', '속초시'],
+    충북: ['청주시', '음성군'], 충남: ['아산시', '천안시'], 전북: ['군산시', '전주시'],
+    전남: ['광양시', '무안군'], 경북: ['포항시', '경주시', '구미시'],
+    경남: ['창원시', '거제시', '김해시'], 제주: ['제주시', '서귀포시'],
+    광주: ['광산구', '북구'], 대전: ['유성구', '서구'], 울산: ['남구', '울주군'], 세종: ['세종시']
+  };
+  // 재현 가능한 의사난수 (mulberry32)
+  const rng = (seed => () => {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  })(42);
+
+  const load = (months = 40) => {
+    try {
+      Util.busy(true, '합성 샘플 데이터 생성 중…');
+      const raw = [];
+      const start = new Date(2023, 0, 1);
+      for (const [region, subs] of Object.entries(SUBS)) {
+        for (const sub of subs) {
+          let base = 30 + rng() * 2470;
+          const drift = (rng() - .5) * .08;
+          for (let i = 0; i < months; i++) {
+            const d = new Date(start.getFullYear(), start.getMonth() + i, 1);
+            const seasonal = 1 + .08 * Math.sin(2 * Math.PI * ((d.getMonth() + 1) / 12));
+            base = Math.max(0, base * (1 + drift + (rng() - .5) * .12) * Math.pow(seasonal, .1));
+            raw.push({ 지역: region, 세부지역: sub,
+              기간: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`,
+              값: String(Math.round(base)) });
+          }
+        }
+      }
+      // 시도 '계' 행 (실데이터 구조 동일화)
+      const tot = new Map();
+      raw.forEach(r => { const k = `${r.지역}|${r.기간}`; tot.set(k, (tot.get(k) ?? 0) + +r.값); });
+      for (const [k, v] of tot) {
+        const [지역, 기간] = k.split('|');
+        raw.push({ 지역, 세부지역: '계', 기간, 값: String(v) });
+      }
+      State.fileName = 'sample_unsold_housing.csv (합성)';
+      State.raw = raw;
+      Prep.run();
+      App.boot('합성 샘플');
+      Util.toast('합성 샘플 데이터로 실행 중입니다 — 실제 통계가 아닙니다.', 'warning');
+    } catch (e) {
+      console.error(e); Util.toast('샘플 생성 실패: ' + e.message, 'danger');
+    } finally { Util.busy(false); }
+  };
+  return { load };
+})();
+
+/* ───────────────────────── 지도 (행정구역 GeoJSON) ─────────────────────────
+   대한민국 시·도 경계 Choropleth — southkorea-maps(통계청 2013 경계) 사용 */
+const GeoMap = (() => {
+  // 정규화된 시도명 → GeoJSON properties.name
+  const SHORT2GEO = {
+    서울: '서울특별시', 부산: '부산광역시', 대구: '대구광역시', 인천: '인천광역시',
+    광주: '광주광역시', 대전: '대전광역시', 울산: '울산광역시', 세종: '세종특별자치시',
+    경기: '경기도', 강원: '강원도', 충북: '충청북도', 충남: '충청남도',
+    전북: '전라북도', 전남: '전라남도', 경북: '경상북도', 경남: '경상남도', 제주: '제주특별자치도'
+  };
+  const GEO_URLS = [
+    'vendor/skorea_provinces_geo_simple.json',
+    'https://cdn.jsdelivr.net/gh/southkorea/southkorea-maps@master/kostat/2013/json/skorea_provinces_geo_simple.json',
+    'https://raw.githubusercontent.com/southkorea/southkorea-maps/master/kostat/2013/json/skorea_provinces_geo_simple.json'
+  ];
+  let geo = null, loading = null;
+
+  const fetchGeo = async () => {
+    if (geo) return geo;
+    if (loading) return loading;
+    loading = (async () => {
+      let lastErr;
+      for (const url of GEO_URLS) {
+        try {
+          const res = await fetch(url, { cache: 'force-cache' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          geo = await res.json();
+          return geo;
+        } catch (e) { lastErr = e; }
+      }
+      throw lastErr ?? new Error('GeoJSON 다운로드 실패');
+    })();
+    return loading;
+  };
+
+  const buildYmSelect = () => {
+    const sel = Util.el('mapYm');
+    const yms = [...new Set(Agg.regionRows().map(r => r.ym))].sort();
+    sel.innerHTML = yms.map(y => `<option value="${y}">${y}</option>`).join('');
+    sel.value = yms[yms.length - 1];
+  };
+
+  // 지역별 (ym → 값) 시계열에서 선택월 지표 산출
+  const metricsAt = ym => {
+    const series = Agg.byRegionSeries();          // Map(region → [{ym,value}...])
+    const rows = [];
+    let natSum = 0;
+    for (const [region, s] of series) {
+      const cur = s.find(p => p.ym === ym)?.value ?? null;
+      if (cur === null) continue;
+      const idx = s.findIndex(p => p.ym === ym);
+      const prev = idx > 0 ? s[idx - 1].value : null;
+      rows.push({ region, value: cur,
+        mom: prev ? (cur / prev - 1) * 100 : null });
+      natSum += cur;
+    }
+    rows.forEach(r => r.share = natSum ? r.value / natSum * 100 : 0);
+    return rows;
+  };
+
+  const render = async () => {
+    const status = Util.el('mapStatus');
+    if (!Util.el('mapYm').options.length) buildYmSelect();
+    const ym = Util.el('mapYm').value, metric = Util.el('mapMetric').value;
+    try {
+      status.textContent = geo ? '' : 'GeoJSON 경계 데이터 로드 중… (최초 1회, 인터넷 필요)';
+      const g = await fetchGeo();
+      status.textContent = '';
+      const rows = metricsAt(ym).filter(r => SHORT2GEO[r.region]);
+      if (!rows.length) { status.textContent = '선택한 월에 표시할 시·도 데이터가 없습니다.'; return; }
+
+      const cfg = {
+        value: { z: r => r.value, title: '미분양(호)', scale: [[0, '#FFF7F0'], [.5, '#F8B57E'], [1, '#C13E07']],
+                 fmt: r => `${Util.fmt(r.value)}호`, zmid: undefined },
+        mom:   { z: r => r.mom, title: 'MoM(%)', scale: [[0, '#0CA678'], [.5, '#F4F6F9'], [1, '#E8590C']],
+                 fmt: r => r.mom === null ? '–' : `${r.mom >= 0 ? '+' : ''}${r.mom.toFixed(1)}%`, zmid: 0 },
+        share: { z: r => r.share, title: '점유율(%)', scale: [[0, '#EFF3FB'], [1, '#1D3FA8']],
+                 fmt: r => `${r.share.toFixed(1)}%`, zmid: undefined }
+      }[metric];
+
+      PL.draw('mapChoro', [{
+        type: 'choropleth', geojson: g, featureidkey: 'properties.name',
+        locations: rows.map(r => SHORT2GEO[r.region]),
+        z: rows.map(r => cfg.z(r) ?? 0),
+        zmid: cfg.zmid,
+        colorscale: cfg.scale,
+        colorbar: { title: { text: cfg.title }, thickness: 14, len: .7 },
+        marker: { line: { color: '#FFFFFF', width: 1.2 } },
+        customdata: rows.map(r => [r.region, Util.fmt(r.value),
+          r.mom === null ? '–' : (r.mom >= 0 ? '+' : '') + r.mom.toFixed(1) + '%', r.share.toFixed(1) + '%']),
+        hovertemplate: '<b>%{customdata[0]}</b><br>미분양 %{customdata[1]}호<br>' +
+                       'MoM %{customdata[2]} · 점유율 %{customdata[3]}<extra></extra>'
+      }], {
+        geo: { fitbounds: 'locations', visible: false, projection: { type: 'mercator' },
+               bgcolor: 'rgba(0,0,0,0)' },
+        margin: { l: 10, r: 10, t: 10, b: 10 }
+      });
+
+      // 해설
+      const top = [...rows].sort((a, b) => b.value - a.value).slice(0, 3);
+      const up = rows.filter(r => r.mom !== null && r.mom > 0).length;
+      Util.el('mapNote').innerHTML =
+        `<b>${ym}</b> 기준 미분양 상위 시·도는 ${top.map(t =>
+          `<b>${t.region}</b>(${Util.fmt(t.value)}호, ${t.share.toFixed(1)}%)`).join(' · ')} 입니다. ` +
+        `전월 대비 증가한 시·도는 <b style="color:var(--risk)">${up}곳</b>, ` +
+        `감소는 <b style="color:var(--good)">${rows.length - up}곳</b>입니다. ` +
+        `상단에서 지표(호수·MoM·점유율)와 기준 월을 바꿔 비교하세요. ` +
+        `<span class="small-mono" style="color:var(--ink-faint)">경계: 통계청 2013 시·도 (southkorea-maps)</span>`;
+    } catch (e) {
+      console.error(e);
+      status.innerHTML = `⚠ 지도 경계 데이터를 불러오지 못했습니다 (${Util.esc(e.message)}). ` +
+        `인터넷 연결 후 다시 시도하세요 — 다른 탭의 분석 기능은 정상 동작합니다.`;
+    }
+  };
+
+  const refresh = () => { Util.el('mapYm').innerHTML = ''; };   // 필터 변경 시 월 목록 재구성
+  return { render, refresh };
+})();
+
+/* ───────────────────────── SQL 분석 (DuckDB-WASM) ─────────────────────────
+   컬럼형 분석 DB를 브라우저 안에서 구동 — 테이블 unsold(지역,세부지역,기간,값,합계행,이상치) */
+const SQLLab = (() => {
+  let db = null, conn = null, initing = null;
+  const PRESETS = [
+    ['최신월 시·도 순위', `SELECT 지역, SUM(값) AS 미분양\nFROM unsold\nWHERE 합계행 AND 기간 = (SELECT MAX(기간) FROM unsold)\nGROUP BY 지역 ORDER BY 미분양 DESC;`],
+    ['전국 월별 추이', `SELECT 기간, SUM(값) AS 전국\nFROM unsold WHERE 합계행\nGROUP BY 기간 ORDER BY 기간;`],
+    ['전국 MoM/YoY (윈도 함수)', `WITH nat AS (\n  SELECT 기간, SUM(값) v FROM unsold WHERE 합계행 GROUP BY 기간)\nSELECT 기간, v AS 전국,\n  ROUND(100*(v/LAG(v, 1) OVER(ORDER BY 기간)-1), 2) AS "MoM_%",\n  ROUND(100*(v/LAG(v,12) OVER(ORDER BY 기간)-1), 2) AS "YoY_%"\nFROM nat ORDER BY 기간 DESC;`],
+    ['시군구 Top 20 (최신월)', `SELECT 지역, 세부지역, 값\nFROM unsold\nWHERE NOT 합계행 AND 기간 = (SELECT MAX(기간) FROM unsold)\nORDER BY 값 DESC LIMIT 20;`],
+    ['시도별 12개월 증감률', `WITH rm AS (\n  SELECT 지역, 기간, SUM(값) v FROM unsold WHERE 합계행 GROUP BY 지역, 기간),\nr AS (\n  SELECT 지역, v, LAG(v,12) OVER(PARTITION BY 지역 ORDER BY 기간) v12,\n         ROW_NUMBER() OVER(PARTITION BY 지역 ORDER BY 기간 DESC) rn\n  FROM rm)\nSELECT 지역, v AS 최신, v12 AS "12개월전",\n       ROUND(100.0*(v/NULLIF(v12,0)-1), 1) AS "증감_%"\nFROM r WHERE rn = 1 ORDER BY "증감_%" DESC;`],
+    ['이상치 행 조회', `SELECT 지역, 세부지역, 기간, 값\nFROM unsold WHERE 이상치 AND NOT 합계행\nORDER BY 값 DESC LIMIT 50;`],
+  ];
+
+  const status = (msg, err = false) => {
+    const el = Util.el('sqlStatus');
+    el.innerHTML = msg; el.style.color = err ? 'var(--risk)' : 'var(--ink-faint)';
+  };
+
+  const init = async () => {
+    if (conn) return conn;
+    if (initing) return initing;
+    initing = (async () => {
+      status('<i class="fa-solid fa-circle-notch fa-spin me-1"></i>DuckDB-WASM 엔진 로드 중… (최초 1회, 수 MB · 인터넷 필요)');
+      const t0 = performance.now();
+      const duckdb = await import('https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@1.29.0/+esm');
+      const bundle = await duckdb.selectBundle(duckdb.getJsDelivrBundles());
+      const workerUrl = URL.createObjectURL(new Blob(
+        [`importScripts("${bundle.mainWorker}");`], { type: 'text/javascript' }));
+      const worker = new Worker(workerUrl);
+      db = new duckdb.AsyncDuckDB(new duckdb.ConsoleLogger(duckdb.LogLevel.WARNING), worker);
+      await db.instantiate(bundle.mainModule, bundle.pthreadWorker);
+      URL.revokeObjectURL(workerUrl);
+      conn = await db.connect();
+      // 정제 데이터 적재 (CSV 직렬화 → read_csv)
+      const csv = Papa.unparse(State.rows.map(r => ({
+        지역: r.region, 세부지역: r.sub, 기간: r.ym, 값: r.value,
+        합계행: r.isTotal, 이상치: !!r.outlier })));
+      await db.registerFileText('unsold.csv', csv);
+      await conn.query(`CREATE OR REPLACE TABLE unsold AS
+        SELECT * FROM read_csv('unsold.csv', header=true,
+          columns={'지역':'VARCHAR','세부지역':'VARCHAR','기간':'VARCHAR','값':'DOUBLE','합계행':'BOOLEAN','이상치':'BOOLEAN'})`);
+      status(`엔진 준비 완료 — <b>unsold</b> 테이블 ${Util.fmt(State.rows.length)}행 적재 ` +
+             `(${((performance.now() - t0) / 1000).toFixed(1)}s)`);
+      return conn;
+    })().catch(e => { initing = null; throw e; });
+    return initing;
+  };
+
+  const cell = v => {
+    if (v === null || v === undefined) return '<span style="color:var(--ink-faint)">NULL</span>';
+    if (typeof v === 'bigint') v = Number(v);
+    if (v instanceof Date) return v.toISOString().slice(0, 10);
+    if (typeof v === 'number') return Number.isInteger(v) ? Util.fmt(v) : Util.fmt(v, 2);
+    return Util.esc(String(v));
+  };
+
+  let lastResult = null;
+  const run = async () => {
+    const sql = Util.el('sqlEditor').value.trim();
+    if (!sql) { Util.toast('SQL을 입력하세요.', 'warning'); return; }
+    try {
+      const c = await init();
+      const t0 = performance.now();
+      const res = await c.query(sql);
+      const ms = performance.now() - t0;
+      const cols = res.schema.fields.map(f => f.name);
+      const rows = res.toArray().map(r => cols.map(cn => r[cn]));
+      lastResult = { cols, rows };
+      const LIMIT = 2000;
+      Util.el('sqlResult').querySelector('thead').innerHTML =
+        '<tr>' + cols.map(c2 => `<th>${Util.esc(c2)}</th>`).join('') + '</tr>';
+      Util.el('sqlResult').querySelector('tbody').innerHTML =
+        rows.slice(0, LIMIT).map(r =>
+          '<tr>' + r.map(v => `<td>${cell(v)}</td>`).join('') + '</tr>').join('');
+      Util.el('sqlMeta').textContent =
+        `${Util.fmt(rows.length)}행 × ${cols.length}열 · ${ms.toFixed(1)} ms` +
+        (rows.length > LIMIT ? ` · 표시는 상위 ${Util.fmt(LIMIT)}행 (CSV 저장은 전체)` : '');
+    } catch (e) {
+      console.error(e);
+      status(`쿼리 오류: ${Util.esc(e.message)}`, true);
+    }
+  };
+
+  const csv = () => {
+    if (!lastResult) { Util.toast('먼저 쿼리를 실행하세요.', 'warning'); return; }
+    const data = lastResult.rows.map(r => Object.fromEntries(
+      lastResult.cols.map((c2, i) => {
+        let v = r[i];
+        if (typeof v === 'bigint') v = Number(v);
+        if (v instanceof Date) v = v.toISOString().slice(0, 10);
+        return [c2, v];
+      })));
+    Util.download(new Blob(['\uFEFF' + Papa.unparse(data)], { type: 'text/csv;charset=utf-8' }),
+      'sql_result.csv');
+  };
+
+  const open = () => {
+    const sel = Util.el('sqlPreset');
+    if (!sel.options.length) {
+      sel.innerHTML = '<option value="">예제 쿼리 선택…</option>' +
+        PRESETS.map((p, i) => `<option value="${i}">${p[0]}</option>`).join('');
+      sel.addEventListener('change', () => {
+        if (sel.value !== '') Util.el('sqlEditor').value = PRESETS[+sel.value][1];
+      });
+      Util.el('sqlEditor').value = PRESETS[0][1];
+      Util.el('sqlRun').addEventListener('click', run);
+      Util.el('sqlCsv').addEventListener('click', csv);
+      Util.el('sqlEditor').addEventListener('keydown', e => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); }
+      });
+    }
+    init().then(run).catch(e => status(
+      `⚠ DuckDB-WASM 로드 실패 (${Util.esc(e.message)}) — 인터넷 연결을 확인하세요. ` +
+      `다른 탭의 분석 기능은 정상 동작합니다.`, true));
+  };
+
+  const reload = () => { // 필터와 무관하게 전체 데이터 유지, 새 파일 로드시 초기화
+    lastResult = null; conn = null; db = null; initing = null;
+  };
+  return { open, run, csv, reload };
+})();
+
+/* ───────────────────────── 필터 프리셋 저장 ─────────────────────────
+   localStorage 우선, 차단 환경(file:// 일부 브라우저 등)은 세션 메모리 폴백 */
+const Presets = (() => {
+  const KEY = 'unsold_filter_presets_v1';
+  let mem = {};                       // localStorage 불가 시 폴백 저장소
+  const store = {
+    read() {
+      try { return JSON.parse(localStorage.getItem(KEY) ?? '{}'); }
+      catch { return mem; }
+    },
+    write(obj) {
+      try { localStorage.setItem(KEY, JSON.stringify(obj)); }
+      catch { mem = obj; Util.toast('브라우저 저장소를 사용할 수 없어 이 세션에만 유지됩니다.', 'warning'); }
+    }
+  };
+
+  const rebuild = () => {
+    const sel = Util.el('presetSelect');
+    const names = Object.keys(store.read()).sort((a, b) => a.localeCompare(b, 'ko'));
+    sel.innerHTML = '<option value="">— 저장된 프리셋 —</option>' +
+      names.map(n => `<option value="${Util.esc(n)}">${Util.esc(n)}</option>`).join('');
+  };
+
+  const snapshot = () => ({
+    from: Util.el('fltFrom').value, to: Util.el('fltTo').value,
+    regions: [...document.querySelectorAll('#fltRegions input:checked')].map(c => c.value),
+    sub: Util.el('fltSub').value, topN: Util.el('fltTopN').value, grain: Util.el('fltGrain').value,
+    savedAt: new Date().toISOString()
+  });
+
+  const save = () => {
+    const name = prompt('프리셋 이름을 입력하세요 (같은 이름은 덮어씀):',
+      `${Util.el('fltFrom').value}~${Util.el('fltTo').value}`);
+    if (!name) return;
+    const all = store.read();
+    all[name.trim()] = snapshot();
+    store.write(all);
+    rebuild();
+    Util.el('presetSelect').value = name.trim();
+    Util.toast(`프리셋 「${name.trim()}」 저장 완료`, 'success');
+  };
+
+  const apply = () => {
+    const name = Util.el('presetSelect').value;
+    if (!name) { Util.toast('적용할 프리셋을 선택하세요.', 'warning'); return; }
+    const p = store.read()[name];
+    if (!p) { Util.toast('프리셋을 찾을 수 없습니다.', 'danger'); rebuild(); return; }
+    // 저장 시점과 데이터 도메인이 다를 수 있으므로 존재 값만 반영
+    if (State.periods.includes(p.from)) Util.el('fltFrom').value = p.from;
+    if (State.periods.includes(p.to)) Util.el('fltTo').value = p.to;
+    document.querySelectorAll('#fltRegions input').forEach(c =>
+      c.checked = p.regions.includes(c.value));
+    if (![...document.querySelectorAll('#fltRegions input:checked')].length)
+      Filters.regionAll(true);          // 전부 불일치 시 안전 폴백
+    Util.el('fltSub').value = p.sub ?? '';
+    Util.el('fltTopN').value = p.topN ?? '10';
+    Util.el('fltGrain').value = p.grain ?? 'M';
+    App.applyFilters();
+    Util.toast(`프리셋 「${name}」 적용`, 'success');
+  };
+
+  const remove = () => {
+    const name = Util.el('presetSelect').value;
+    if (!name) { Util.toast('삭제할 프리셋을 선택하세요.', 'warning'); return; }
+    if (!confirm(`프리셋 「${name}」을(를) 삭제할까요?`)) return;
+    const all = store.read();
+    delete all[name];
+    store.write(all);
+    rebuild();
+    Util.toast('삭제했습니다.');
+  };
+
+  return { rebuild, save, apply, remove };
+})();
+
+const Exporter = (() => {
+  const cleanRows = () => State.f.rows.map(r => ({
+    지역: r.region, 세부지역: r.sub, 기간: r.ym, '값(호)': r.value,
+    구분: r.isTotal ? '시도합계' : '시군구', 이상치: r.outlier ? 'Y' : ''
+  }));
+
+  const csv = () => {
+    const data = cleanRows();
+    const bom = '\uFEFF';
+    const csvStr = Papa.unparse(data);
+    Util.download(new Blob([bom + csvStr], { type: 'text/csv;charset=utf-8' }),
+      `미분양_정제데이터_${Agg.firstYm()}_${Agg.latestYm()}.csv`);
+    Util.toast('정제 데이터 CSV를 내려받았습니다.', 'success');
+  };
+
+  const excel = () => {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(cleanRows()), '정제데이터');
+    // 통계 시트
+    const d = Stats.describe(Agg.subRows().map(r => r.value));
+    if (d) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
+      Object.entries(d).map(([k, v]) => ({ 통계량: k, 값: typeof v === 'number' ? +v.toFixed(3) : v }))), '기술통계');
+    // 시도 피벗
+    const regSeries = Agg.byRegionSeries();
+    const yms = [...new Set(Agg.regionRows().map(r => r.ym))].sort();
+    const pivot = [...regSeries].map(([reg, s]) => {
+      const row = { 시도: reg };
+      yms.forEach(ym => row[ym] = s.find(p => p.ym === ym)?.value ?? null);
+      return row;
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(pivot), '시도별피벗');
+    // 품질 시트
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
+      State.quality.perCol.map(p => ({ 컬럼: p.col, 타입: p.type, 결측: p.missing,
+        '결측률(%)': +p.missPct.toFixed(2), 고유값: p.uniq, '일관성(%)': +p.consistency.toFixed(2) }))), '데이터품질');
+    XLSX.writeFile(wb, `미분양_분석_${Agg.latestYm()}.xlsx`);
+    Util.toast('Excel 통합 문서를 내려받았습니다.', 'success');
+  };
+
+  const png = async id => {
+    const div = Util.el(id);
+    if (!div || !div.data) { Util.toast('먼저 해당 차트를 표시하세요.', 'warning'); return; }
+    const url = await Plotly.toImage(div, { format: 'png', scale: 2, width: 1280, height: 640 });
+    const a = document.createElement('a'); a.href = url; a.download = `${id}.png`; a.click();
+  };
+
+  const allPng = async () => {
+    const active = document.querySelector('.tab-pane.active');
+    const divs = [...active.querySelectorAll('.chart-box,.chart-box-lg,[id="qGauge"]')].filter(d => d.data);
+    if (!divs.length) { Util.toast('현재 탭에 저장할 차트가 없습니다.', 'warning'); return; }
+    for (const d of divs) await png(d.id);
+    Util.toast(`${divs.length}개 차트 PNG를 저장했습니다.`, 'success');
+  };
+
+  /* 리포트 HTML 조립 (HTML 다운로드·PDF 인쇄 공용 빌더) */
+  const buildHtml = async () => {
+      const imgOf = async id => {
+        const div = Util.el(id);
+        return div && div.data ? await Plotly.toImage(div, { format: 'png', scale: 2, width: 1180, height: 520 }) : null;
+      };
+      // 리포트에 필요한 차트가 미렌더 상태면 렌더
+      Dash.render(); TS.render(); Region.render();
+      await new Promise(r => setTimeout(r, 350));
+      const imgs = {};
+      for (const id of ['dashTrend', 'dashRank', 'dashHeat', 'tsMoM', 'tsYoY', 'regTop', 'regBubble'])
+        imgs[id] = await imgOf(id);
+
+      const d = Stats.describe(Agg.subRows().map(r => r.value));
+      const q = State.quality;
+      const insightHtml = Util.el('insightList').innerHTML || (Insights.render(), Util.el('insightList').innerHTML);
+      const statRow = d ? Object.entries({
+        관측수: Util.fmt(d.count), 평균: Util.fmt(d.mean, 1), 중앙값: Util.fmt(d.median, 1),
+        표준편차: Util.fmt(d.std, 1), 최소: Util.fmt(d.min), 최대: Util.fmt(d.max),
+        Q1: Util.fmt(d.q1, 1), Q3: Util.fmt(d.q3, 1), 왜도: d.skew.toFixed(2), 첨도: d.kurt.toFixed(2)
+      }).map(([k, v]) => `<tr><td>${k}</td><td style="text-align:right;font-weight:600">${v}</td></tr>`).join('') : '';
+
+      const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
+<title>미분양 주택현황 분석 리포트</title>
+<style>
+ body{font-family:'IBM Plex Sans KR','Malgun Gothic',sans-serif;max-width:1180px;margin:2rem auto;padding:0 1.2rem;color:#16233B;line-height:1.6}
+ h1{border-bottom:3px solid #E8590C;padding-bottom:.5rem;letter-spacing:-.02em}
+ h2{margin-top:2.4rem;color:#16233B;border-left:4px solid #E8590C;padding-left:.6rem;font-size:1.2rem}
+ .meta{color:#5B6779;font-size:.85rem;font-family:monospace}
+ img{width:100%;border:1px solid #DDE3EC;border-radius:8px;margin:.6rem 0}
+ table{border-collapse:collapse;width:100%;font-size:.85rem}
+ td,th{border:1px solid #DDE3EC;padding:.4rem .7rem}
+ .insight-item{display:flex;gap:.8rem;border:1px solid #DDE3EC;border-radius:8px;padding:.8rem 1rem;margin:.5rem 0;align-items:flex-start}
+ .insight-item .ic{display:none}.insight-item h4{margin:0 0 .2rem;font-size:.95rem}.insight-item p{margin:0;font-size:.85rem;color:#3D4C68}
+</style></head><body>
+<h1>미분양 주택현황 분석 리포트</h1>
+<p class="meta">원본: ${Util.esc(State.fileName)} · 분석 범위: ${Agg.firstYm()} ~ ${Agg.latestYm()} ·
+지역 ${State.f.regions.length}개 시·도 · 생성: ${new Date().toLocaleString('ko-KR')} · 데이터 품질 점수 ${q.score.toFixed(1)}점</p>
+<h2>1. 핵심 인사이트</h2>${insightHtml}
+<h2>2. 전국 추이</h2>${imgs.dashTrend ? `<img src="${imgs.dashTrend}">` : ''}
+<h2>3. 증감률 (MoM / YoY)</h2>${imgs.tsMoM ? `<img src="${imgs.tsMoM}">` : ''}${imgs.tsYoY ? `<img src="${imgs.tsYoY}">` : ''}
+<h2>4. 지역 현황</h2>${imgs.dashRank ? `<img src="${imgs.dashRank}">` : ''}${imgs.regTop ? `<img src="${imgs.regTop}">` : ''}
+${imgs.dashHeat ? `<img src="${imgs.dashHeat}">` : ''}${imgs.regBubble ? `<img src="${imgs.regBubble}">` : ''}
+<h2>5. 기술통계 (시군구 관측치)</h2><table>${statRow}</table>
+<p class="meta" style="margin-top:2.5rem">본 리포트는 「미분양 주택현황 분석 스튜디오」(단일 HTML)에서 브라우저 내 연산만으로 생성되었습니다.</p>
+</body></html>`;
+      return html;
+  };
+
+  const report = async () => {
+    Util.busy(true, 'HTML 리포트 조립 중… (차트 렌더링)');
+    try {
+      const html = await buildHtml();
+      Util.download(new Blob([html], { type: 'text/html;charset=utf-8' }),
+        `미분양_분석리포트_${Agg.latestYm()}.html`);
+      Util.toast('HTML 리포트를 내려받았습니다.', 'success');
+    } catch (e) {
+      console.error(e); Util.toast('리포트 생성 중 오류: ' + e.message, 'danger');
+    } finally { Util.busy(false); }
+  };
+
+  /* PDF 분석 보고서 — 인쇄 대화상자에서 "PDF로 저장" 선택
+     (브라우저 단독으로 폰트 임베드 없이 한글 PDF를 만드는 가장 안정적인 경로.
+      완전 자동 생성이 필요하면 동봉된 analyze.py가 서버측 PDF를 만들어 준다) */
+  const pdf = async () => {
+    Util.busy(true, 'PDF 보고서 조판 중… (인쇄 대화상자가 열립니다)');
+    try {
+      let html = await buildHtml();
+      html = html.replace('</style>', `
+ @page{size:A4;margin:14mm}
+ @media print{ h2{break-after:avoid} img{break-inside:avoid} .insight-item{break-inside:avoid} }
+</style>`);
+      const frame = document.createElement('iframe');
+      frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+      document.body.appendChild(frame);
+      frame.srcdoc = html;
+      frame.onload = () => {
+        try {
+          frame.contentWindow.focus();
+          frame.contentWindow.print();
+          Util.toast('인쇄 대화상자에서 「PDF로 저장」을 선택하세요.', 'success');
+        } finally {
+          setTimeout(() => frame.remove(), 60000); // 인쇄 완료 후 정리
+        }
+      };
+    } catch (e) {
+      console.error(e); Util.toast('PDF 조판 중 오류: ' + e.message, 'danger');
+    } finally { Util.busy(false); }
+  };
+
+  /* 대시보드 스크린샷 — KPI + 5개 차트를 하나의 PNG로 합성 */
+  const dashShot = async () => {
+    Util.busy(true, '대시보드 스크린샷 합성 중…');
+    try {
+      App.switchTab('dashboard');
+      await new Promise(r => setTimeout(r, 400));   // 렌더 안정화
+      const ids = ['dashTrend', 'dashRank', 'dashHeat', 'dashCorr', 'dashDist'];
+      const imgs = [];
+      for (const id of ids) {
+        const div = Util.el(id);
+        if (div && div.data) imgs.push([id, await Plotly.toImage(div,
+          { format: 'png', scale: 2, width: id === 'dashTrend' ? 1600 : 790, height: 460 })]);
+      }
+      if (!imgs.length) throw new Error('대시보드 차트가 아직 렌더되지 않았습니다.');
+
+      const load = src => new Promise((res, rej) => {
+        const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+      const bitmaps = Object.fromEntries(await Promise.all(
+        imgs.map(async ([id, src]) => [id, await load(src)])));
+
+      // 캔버스 조판: 헤더 + KPI 텍스트 + 추이(전폭) + 2×2 그리드
+      const W = 1640, PAD = 20, HEAD = 138;
+      const rows2x2 = Math.ceil((imgs.length - 1) / 2);
+      const H = HEAD + 480 + rows2x2 * 480 + PAD * (2 + rows2x2) + 30;
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#F4F6F9'; ctx.fillRect(0, 0, W, H);
+      // 헤더
+      ctx.fillStyle = '#16233B'; ctx.fillRect(0, 0, W, 58);
+      ctx.fillStyle = '#FFFFFF'; ctx.font = '700 22px "IBM Plex Sans KR", "Malgun Gothic", sans-serif';
+      ctx.fillText('미분양 주택현황 대시보드', PAD, 37);
+      ctx.fillStyle = '#B9C3D8'; ctx.font = '13px monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(`${State.fileName} · ${Agg.firstYm()} ~ ${Agg.latestYm()} · ${new Date().toLocaleString('ko-KR')}`, W - PAD, 36);
+      ctx.textAlign = 'left';
+      // KPI 텍스트 (DOM에서 추출)
+      const kpis = [...document.querySelectorAll('#kpiStrip .kpi')].map(k => ({
+        label: k.querySelector('.k-label')?.textContent.trim() ?? '',
+        value: k.querySelector('.k-value')?.textContent.trim() ?? '',
+        delta: k.querySelector('.k-delta')?.textContent.trim() ?? ''
+      }));
+      const kw = (W - PAD * 2) / Math.max(kpis.length, 1);
+      kpis.forEach((k, i) => {
+        const x = PAD + i * kw;
+        ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#DDE3EC';
+        ctx.beginPath(); ctx.roundRect(x, 70, kw - 12, 58, 8); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#8A94A8'; ctx.font = '11px "IBM Plex Sans KR", sans-serif';
+        ctx.fillText(k.label, x + 12, 88);
+        ctx.fillStyle = '#16233B'; ctx.font = '700 19px "IBM Plex Sans KR", sans-serif';
+        ctx.fillText(k.value, x + 12, 110);
+        ctx.fillStyle = '#3D4C68'; ctx.font = '11px "IBM Plex Sans KR", sans-serif';
+        ctx.fillText(k.delta.slice(0, 34), x + 12, 124);
+      });
+      // 추이 차트 (전폭)
+      let y = HEAD + PAD / 2;
+      if (bitmaps.dashTrend) { ctx.drawImage(bitmaps.dashTrend, PAD, y, W - PAD * 2, 460); y += 460 + PAD; }
+      // 2×2 그리드
+      const rest = ids.filter(id => id !== 'dashTrend' && bitmaps[id]);
+      rest.forEach((id, i) => {
+        const col = i % 2, row = Math.floor(i / 2);
+        ctx.drawImage(bitmaps[id], PAD + col * ((W - PAD * 3) / 2 + PAD),
+          y + row * (460 + PAD), (W - PAD * 3) / 2, 460);
+      });
+      ctx.fillStyle = '#8A94A8'; ctx.font = '11px monospace';
+      ctx.fillText('generated by 미분양 주택현황 분석 스튜디오 (single-file HTML)', PAD, H - 12);
+
+      const a = document.createElement('a');
+      a.href = cv.toDataURL('image/png');
+      a.download = `대시보드_${Agg.latestYm()}.png`;
+      a.click();
+      Util.toast('대시보드 스크린샷 PNG를 저장했습니다.', 'success');
+    } catch (e) {
+      console.error(e); Util.toast('스크린샷 실패: ' + e.message, 'danger');
+    } finally { Util.busy(false); }
+  };
+
+  return { csv, excel, png, allPng, report, pdf, dashShot };
+})();
+
+/* ───────────────────────── 필터 ───────────────────────── */
+const Filters = (() => {
+  const build = () => {
+    const optHtml = State.periods.map(p => `<option value="${p}">${p}</option>`).join('');
+    Util.el('fltFrom').innerHTML = optHtml;
+    Util.el('fltTo').innerHTML = optHtml;
+    Util.el('fltFrom').value = State.periods[0];
+    Util.el('fltTo').value = State.periods[State.periods.length - 1];
+    Util.el('fltRegions').innerHTML = State.regions.map(r => `
+      <div class="form-check"><input class="form-check-input" type="checkbox" value="${Util.esc(r)}" id="rg-${Util.esc(r)}" checked>
+      <label class="form-check-label" for="rg-${Util.esc(r)}">${Util.esc(r)}</label></div>`).join('');
+  };
+  const regionAll = on => document.querySelectorAll('#fltRegions input').forEach(c => c.checked = on);
+  const read = () => {
+    let from = Util.el('fltFrom').value, to = Util.el('fltTo').value;
+    if (from > to) [from, to] = [to, from]; // 뒤집힌 범위 자동 교정
+    const regions = [...document.querySelectorAll('#fltRegions input:checked')].map(c => c.value);
+    const sub = Util.el('fltSub').value.trim();
+    const topN = +Util.el('fltTopN').value;
+    const grain = Util.el('fltGrain').value;
+    const rset = new Set(regions.length ? regions : State.regions);
+    const rows = State.rows.filter(r =>
+      rset.has(r.region) && r.ym >= from && r.ym <= to &&
+      (!sub || r.sub.includes(sub) || r.isTotal)); // 세부검색 시 합계행은 유지(전국 지표 보전)
+    State.f = { rows, regions: [...rset], from, to, sub, topN, grain };
+    Util.el('fltMeta').textContent = `${Util.fmt(rows.length)}행 대상`;
+  };
+  return { build, regionAll, read };
+})();
+
+/* ───────────────────────── 앱 오케스트레이션 ───────────────────────── */
+const App = (() => {
+  const rendered = new Set(); // 탭별 지연 렌더 캐시
+  const renderTab = tab => {
+    switch (tab) {
+      case 'dashboard': Dash.render(); break;
+      case 'quality': Quality.render(); break;
+      case 'stats': Stats.render(); break;
+      case 'eda': EDA.draw(); break;
+      case 'timeseries': TS.render(); break;
+      case 'region': Region.render(); break;
+      case 'map': GeoMap.render(); break;
+      case 'sql': SQLLab.open(); break;
+      case 'rawdata': rendered.has('rawdata') ? VTable.refresh() : VTable.init(); break;
+      case 'insights': Insights.render(); break;
+    }
+    rendered.add(tab);
+  };
+
+  const switchTab = tab => {
+    document.querySelectorAll('#mainTabs .nav-link').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.id === `tab-${tab}`));
+    renderTab(tab);
+    // 숨김 상태에서 그려진 Plotly 리사이즈 보정
+    requestAnimationFrame(() => document.querySelectorAll(`#tab-${tab} .js-plotly-plot`).forEach(d => Plotly.Plots.resize(d)));
+  };
+
+  const applyFilters = () => {
+    Filters.read();
+    if (!State.f.rows.length) { Util.toast('필터 결과가 0행입니다. 조건을 완화하세요.', 'warning'); return; }
+    rendered.clear();
+    GeoMap.refresh();     // 지도 기준 월 목록을 새 필터 도메인으로 재구성
+    const active = document.querySelector('#mainTabs .nav-link.active').dataset.tab;
+    renderTab(active);
+    Util.toast('필터가 적용되었습니다.');
+  };
+
+  const boot = enc => {
+    Util.el('landing').style.display = 'none';
+    Util.el('app').style.display = 'block';
+    Util.el('fileChip').hidden = false;
+    Util.el('exportGroup').hidden = false;
+    Util.el('btnReset').hidden = false;
+    Util.el('fileChipText').textContent =
+      `${State.fileName} · ${Util.fmt(State.rows.length)}행 · ${enc}`;
+    Filters.build();
+    Filters.read();
+    Presets.rebuild();
+    switchTab('dashboard');
+    Util.toast(`분석 준비 완료 — ${State.regions.length}개 시·도, ${State.periods.length}개월`, 'success');
+  };
+
+  const reset = () => location.reload();
+
+  const wire = () => {
+    Loader.wire();
+    Util.el('mainTabs').addEventListener('click', e => {
+      const btn = e.target.closest('.nav-link'); if (btn) switchTab(btn.dataset.tab);
+    });
+    Util.el('edaChartType').addEventListener('change', EDA.draw);
+    Util.el('tsMA').addEventListener('change', TS.render);
+    Util.el('mapMetric').addEventListener('change', GeoMap.render);
+    Util.el('mapYm').addEventListener('change', GeoMap.render);
+    window.addEventListener('resize', Util.debounce(() =>
+      document.querySelectorAll('.tab-pane.active .js-plotly-plot').forEach(d => Plotly.Plots.resize(d)), 200));
+  };
+
+  return { boot, reset, applyFilters, wire, switchTab };
+})();
+
+/* 부트스트랩 */
+document.addEventListener('DOMContentLoaded', App.wire);
+</script>
+<script src="https://changgi.archives.ai.kr/hub/hub-nav.js" data-group="g2" defer></script>
+</body>
+</html>

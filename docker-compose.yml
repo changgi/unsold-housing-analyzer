@@ -1,0 +1,14 @@
+# docker compose up --build  →  http://localhost:8080
+services:
+  unsold-analytics:
+    build: .
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/app/data   # 분석할 CSV를 이 폴더에 (없으면 합성 샘플로 진행)
+      - ./out:/app/out     # 파이프라인 산출물
+    environment:
+      # 특정 파일을 지정하려면 주석 해제
+      # CSV_PATH: data/미분양_주택형황_2023_202604.csv
+      PYTHONUNBUFFERED: "1"
+    restart: unless-stopped

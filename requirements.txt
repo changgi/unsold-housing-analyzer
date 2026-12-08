@@ -1,0 +1,14 @@
+# 미분양 주택현황 분석 파이프라인 의존성
+# 검증 환경: Python 3.12 / 2026-07 기준
+polars>=1.30
+duckdb>=1.2
+pandas>=2.2,<3
+numpy>=1.26,<2.2          # ydata-profiling 호환 상한
+pyarrow>=16                # Polars <-> pandas/DuckDB 브리지
+plotly>=5.22,<7
+kaleido==0.2.1             # 1.x는 Chrome 별도 설치 필요 -> 0.2.1 고정(내장 렌더러)
+fpdf2>=2.7                 # PDF 보고서 (한글 TTF 임베드)
+XlsxWriter>=3.2            # Excel 내보내기
+sweetviz>=2.3.1
+ydata-profiling>=4.10
+great-expectations>=1.3,<2

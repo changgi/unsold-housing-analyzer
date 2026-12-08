@@ -1,0 +1,16 @@
+{
+  "name": "미분양 주택현황 분석 스튜디오",
+  "short_name": "미분양 분석",
+  "description": "미분양 주택현황 CSV 한 장으로 정제·검증·통계·지도·SQL·인사이트까지 브라우저에서.",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F4F6F9",
+  "theme_color": "#16233B",
+  "icons": [
+    { "src": "assets/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "assets/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "assets/favicon-32.png", "sizes": "32x32", "type": "image/png" }
+  ]
+}
