@@ -64,6 +64,8 @@ def main() -> int:
         page.wait_for_timeout(900)
         page.screenshot(path=str(SHOTS / "live-landing-1920.png"))
 
+        page.wait_for_timeout(600)
+        check("허브 내비 연동", page.evaluate("Boolean(window.__hubNavLoaded)"))
         net = [e for e in errors if "duckdb" not in e.lower() and "jsdelivr" not in e.lower()]
         check("라이브 콘솔 오류 0", not net, "; ".join(net[:2])[:120])
         b.close()
