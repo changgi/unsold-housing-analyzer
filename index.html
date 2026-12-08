@@ -1713,7 +1713,8 @@ const Sample = (() => {
     return ((t ^ t >>> 14) >>> 0) / 4294967296;
   })(42);
 
-  const load = (months = 40) => {
+  // 내장 생성기 — fetch 가 막힌 환경(file://)에서 쓰는 마지막 수단
+  const generate = (months = 36) => {
     try {
       Util.busy(true, '합성 샘플 데이터 생성 중…');
       const raw = [];
@@ -1748,7 +1749,32 @@ const Sample = (() => {
       console.error(e); Util.toast('샘플 생성 실패: ' + e.message, 'danger');
     } finally { Util.busy(false); }
   };
-  return { load };
+
+  // 먼저 data/의 샘플 CSV를 읽는다 — 화면·보고서 스크린샷과 같은 데이터가 된다.
+  // (브라우저 보안으로 fetch 가 막히면 내장 생성기로 넘어간다)
+  const load = async () => {
+    Util.busy(true, '합성 샘플 데이터 준비 중…');
+    try {
+      const res = await fetch('data/sample_unsold_housing.csv', { cache: 'no-cache' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const text = (await res.text()).replace(/^\uFEFF/, '');
+      const parsed = Papa.parse(text.trim(), { header: true, skipEmptyLines: true });
+      const raw = (parsed.data || []).filter(r => r && r['지역'] && r['값'] !== '' && r['값'] != null);
+      if (!raw.length) throw new Error('빈 파일');
+      State.fileName = 'sample_unsold_housing.csv (합성)';
+      State.raw = raw;
+      Prep.run();
+      App.boot('합성 샘플');
+      Util.toast('합성 샘플 데이터로 실행 중입니다 — 실제 통계가 아닙니다.', 'warning');
+    } catch (e) {
+      Util.busy(false);
+      generate();
+      return;
+    } finally {
+      Util.busy(false);
+    }
+  };
+  return { load, generate };
 })();
 
 /* ───────────────────────── 지도 (행정구역 GeoJSON) ─────────────────────────
