@@ -1816,9 +1816,8 @@ const GeoMap = (() => {
     전북: '전라북도', 전남: '전라남도', 경북: '경상북도', 경남: '경상남도', 제주: '제주특별자치도'
   };
   const GEO_URLS = [
-    'vendor/skorea_provinces_geo_simple.json',
-    'https://cdn.jsdelivr.net/gh/southkorea/southkorea-maps@master/kostat/2013/json/skorea_provinces_geo_simple.json',
-    'https://raw.githubusercontent.com/southkorea/southkorea-maps/master/kostat/2013/json/skorea_provinces_geo_simple.json'
+    /* 저장소에 동봉한 경계 파일만 쓴다 (외부 CDN 0 — 폐쇄망에서도 지도가 뜬다) */
+    'vendor/skorea_provinces_geo_simple.json'
   ];
   let geo = null, loading = null;
 
