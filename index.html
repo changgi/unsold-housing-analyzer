@@ -319,6 +319,25 @@ body{
 .tab-pane.active{display:block}
 .small-mono{font-family:var(--font-mono);font-size:.7rem;color:var(--ink-faint)}
 .toast-zone{position:fixed;right:1rem;bottom:1rem;z-index:3000}
+
+  /* 🔗 이어서 분석 — 11종 공통 연계 띠 (2026-12-08) */
+  .xhand{--xh-acc:#3056D3;--xh-line:rgba(22,35,59,.18);--xh-bg:rgba(48,86,211,.06);display:flex;flex-wrap:wrap;gap:10px 16px;
+    align-items:center;box-sizing:border-box;width:100%;max-width:100%;margin:22px 0 0;padding:14px 16px;
+    border:1px solid var(--xh-line);border-left:3px solid var(--xh-acc);border-radius:12px;
+    background:var(--xh-bg);color:inherit;font-size:15px;line-height:1.55}
+  .xhand__head{margin:0;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;flex:1 1 320px;min-width:0}
+  .xhand__tag{font-weight:800;color:var(--xh-acc);white-space:nowrap}
+  .xhand__ctx{opacity:.94;overflow-wrap:anywhere}
+  .xhand__note{margin:0;flex:1 1 100%;font-size:14px;opacity:.92;overflow-wrap:anywhere}
+  .xhand__note[hidden]{display:none}
+  .xhand__links{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+  .xhand a{display:inline-flex;align-items:center;min-height:44px;padding:9px 15px;border-radius:999px;
+    border:1px solid var(--xh-line);color:inherit;font-size:14px;font-weight:700;text-decoration:none;
+    transition:border-color .18s,color .18s,background-color .18s}
+  .xhand a:hover,.xhand a:focus-visible{border-color:var(--xh-acc);color:var(--xh-acc);background:rgba(127,127,127,.08)}
+  .xhand a:focus-visible{outline:2px solid var(--xh-acc);outline-offset:2px}
+  @media (max-width:640px){.xhand{padding:12px;font-size:14.5px}.xhand a{font-size:13.5px;padding:8px 12px}}
+  @media (prefers-reduced-motion:reduce){.xhand a{transition:none}}
 </style>
 </head>
 
@@ -368,6 +387,15 @@ body{
     <button class="btn btn-sm btn-outline-secondary" onclick="Sample.load()">
       <i class="fa-solid fa-flask me-1"></i>CSV가 없어도 OK — 합성 샘플 데이터로 체험하기
     </button>
+  </div>
+
+  <div class="xhand" id="xhand" style="margin:18px auto 0;max-width:760px">
+    <p class="xhand__head"><span class="xhand__tag">🔗 이어서</span> <span class="xhand__ctx" id="xhandCtx">미분양 원장 분석에서 이어가기</span></p>
+    <ul class="xhand__links">
+      <li><a id="xh-reg" href="https://regional-balance-finder.archives.ai.kr/">🗺️ 같은 지역 사업 검색 ↗</a></li>
+      <li><a id="xh-econ" href="https://changgi.github.io/econ-math-atlas/">📈 수요·탄력성 곡면 ↗</a></li>
+    </ul>
+    <p class="xhand__note" id="xhandNote" hidden></p>
   </div>
 
   <h2 class="landing-sub">이 한 장이 해 주는 일</h2>
@@ -2419,6 +2447,73 @@ const App = (() => {
 /* 부트스트랩 */
 document.addEventListener('DOMContentLoaded', App.wire);
 </script>
-<script src="https://changgi.archives.ai.kr/hub/hub-nav.js" data-group="g2" defer></script>
+<script src="https://changgi.archives.ai.kr/hub/hub-nav.js" data-group="g4" defer></script>
+<script>
+/* 🔗 이어서 분석 — ?q= / ?inspect= 계약 (2026-12-08)
+   ?q=<문구>       이 도구가 검색·필터를 가진 경우 그 문구로 바로 좁힌다. 없으면 '이어받은 질의'로만 남긴다.
+   ?inspect=<값>   이 도구의 특정 구역·샘플·실험실을 바로 연다.
+   값은 제어문자를 지우고 120자로 자르며, 화면에는 textContent 로만 넣는다. */
+(function () {
+  "use strict";
+  function $(id) { return document.getElementById(id); }
+  function clean(v) {
+    return (v == null ? "" : String(v)).replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+  }
+  function link(base, param, val) {
+    if (!val) return base;
+    return base + (base.indexOf("?") >= 0 ? "&" : "?") + param + "=" + encodeURIComponent(val);
+  }
+  var ctx = $("xhandCtx"), note = $("xhandNote");
+  var INQ = "", INI = "";
+  try {
+    var sp = new URLSearchParams(location.search);
+    INQ = clean(sp.get("q"));
+    INI = clean(sp.get("inspect"));
+  } catch (e) { /* 옛 브라우저·깨진 URL: 기본 화면 그대로 */ }
+  function term() { var s = $("fltSub"); return s && s.offsetParent ? s.value : ""; }
+  function say(t) { if (!note) return; note.textContent = t || ""; note.hidden = !t; }
+  function paint() {
+    var t = clean(term());
+    var carry = INQ || t;
+    if (ctx) {
+      ctx.textContent = INQ
+        ? ("이어받은 질의 “" + INQ + "”" + (t && t !== INQ ? " · 지금 “" + t + "”" : ""))
+        : (t ? "지금 “" + t + "”" : "미분양 원장 분석에서 이어가기");
+    }
+    if ($("xh-reg")) $("xh-reg").href = link("https://regional-balance-finder.archives.ai.kr/", "q", carry);
+  }
+  function afterApp(cb) {
+    var n = 0;
+    (function poll() {
+      var r = $("btnReset");
+      if ((r && !r.hidden) || ++n > 60) { cb(); return; }
+      setTimeout(poll, 100);
+    })();
+  }
+  function start() {
+    paint();
+    var fs = $("fltSub"); if (fs) { fs.addEventListener("input", paint); fs.addEventListener("change", paint); }
+    if (INQ || INI) {
+try { if (typeof Sample !== "undefined" && Sample.load) Sample.load(); } catch (e) { /* 샘플 로드 실패: 아래에서 필터만 시도 */ }
+      afterApp(function () {
+        var s = $("fltSub");
+        if (s) {
+          s.value = INQ;
+          try { App.applyFilters(); } catch (e) { /* 필터 적용 실패는 화면 그대로 */ }
+          try { if (typeof App !== "undefined" && App.switchTab) App.switchTab("dashboard"); } catch (e) { /* 탭 전환 실패 무시 */ }
+          say("“" + INQ + "”으로 세부지역을 걸렀습니다 — 탭을 바꿔 지표를 확인하세요.");
+          setTimeout(function () { if (s.scrollIntoView) s.scrollIntoView({ behavior: "auto", block: "center" }); }, 250);
+        } else {
+          say("필터를 찾지 못했습니다 — CSV를 올리면 지역 필터가 열립니다.");
+        }
+        paint();
+      });
+    }
+  }
+  if (document.readyState === "complete") { setTimeout(start, 80); }
+  else { window.addEventListener("load", function () { setTimeout(start, 80); }); }
+})();
+</script>
+
 </body>
 </html>

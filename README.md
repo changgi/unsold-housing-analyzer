@@ -147,3 +147,19 @@ PASS — 화면과 보고서가 같은 숫자를 말한다
 - 시도 경계: [southkorea/southkorea-maps](https://github.com/southkorea/southkorea-maps) (통계청 2013, 단순화)
 - 공식 수치는 국토교통부 통계누리·KOSIS를 확인하세요.
 - 라이선스: MIT (© 2026 송창기)
+
+<!-- handoff:start -->
+## 이어서 분석 — 제품군 연계 (`hub-nav` · `?q=` · `?inspect=`)
+
+이 사이트는 `hub/hub-nav.js`(제품군 **G4**)를 쓰고, 아래 형제 도구로 맥락을 넘긴다.
+미분양 원장 분석 → 같은 지역 사업 검색 · 수요 곡면.
+
+| 도구 | 주소 | 넘기는 값 |
+|---|---|---|
+| regional-balance-finder | https://regional-balance-finder.archives.ai.kr/ | `?q=<세부지역>` |
+| econ-math-atlas | https://changgi.github.io/econ-math-atlas/ | `-` |
+
+받는 쪽 규칙은 같다 — `?q=<문구>`는 120자로 자르고 제어문자를 지운 뒤 화면에는 `textContent`로만 넣는다.
+검색·필터가 있는 도구는 그 문구로 바로 좁히고, 없으면 「이어받은 질의」로만 남긴다.
+`?inspect=<값>`은 그 도구의 특정 구역·샘플·실험실을 바로 연다.
+<!-- handoff:end -->
