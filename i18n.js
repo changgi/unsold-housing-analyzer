@@ -306,6 +306,12 @@
     '.ls .ls-d{display:contents}' +
     '.ls .ls-m{display:none}' +
     '@media (max-width:640px){.ls .ls-d{display:none}.ls .ls-m{display:inline-flex}}' +
+    /* 좁은 화면: 헤더 흐름에서 빠져 왼쪽 아래에 떠 있는다 (사이트 내비가 세로로 접히지 않게).
+       backdrop-filter 가 걸린 헤더 안에서는 position:fixed 의 기준이 헤더가 되므로 body 로 옮겨 단다. */
+    '.ls[data-placed="float"]{position:fixed;left:12px;bottom:12px;z-index:2147483000;--ls-ink:#f8fafc;' +
+    '--ls-line:rgba(255,255,255,.30);--ls-hover:rgba(255,255,255,.14);--ls-on:rgba(255,255,255,.20);' +
+    'background:rgba(18,22,30,.86);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);' +
+    'box-shadow:0 6px 22px rgba(0,0,0,.28)}' +
     '#ls-fixed{position:fixed;left:12px;bottom:12px;z-index:2147483000;background:rgba(18,22,30,.82);' +
     'color:#f8fafc;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 6px 22px rgba(0,0,0,.28)}' +
     '#ls-fixed[data-inv="1"]{background:rgba(255,255,255,.9);color:#0f172a}' +
@@ -345,11 +351,24 @@
     if (slotSel) {
       try { host = document.querySelector(slotSel); } catch (e) { host = null; }
     }
-    if (host) {
-      host.appendChild(box);
-    } else {
-      box.id = 'ls-fixed';
-      document.body.appendChild(box);
+
+    function narrow() {
+      try { return window.matchMedia('(max-width:640px)').matches; } catch (e) { return false; }
+    }
+    function place() {
+      if (!host) { box.id = 'ls-fixed'; box.setAttribute('data-placed', 'float'); document.body.appendChild(box); return; }
+      var float = narrow();
+      var target = float ? document.body : host;
+      if (box.parentNode !== target) target.appendChild(box);
+      box.setAttribute('data-placed', float ? 'float' : 'header');
+    }
+    place();
+    if (window.matchMedia) {
+      try {
+        var mq = window.matchMedia('(max-width:640px)');
+        if (mq.addEventListener) mq.addEventListener('change', place);
+        else if (mq.addListener) mq.addListener(place);
+      } catch (e) { /* noop */ }
     }
   }
 
