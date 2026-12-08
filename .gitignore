@@ -5,3 +5,5 @@ out/
 reports/
 .venv/
 .DS_Store
+data/e2e_sample.csv
+data/parity_sample.csv
